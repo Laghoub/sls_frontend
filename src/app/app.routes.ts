@@ -69,6 +69,7 @@ export const routes: Routes = [
       { path: 'canteen', loadComponent: () => import('./features/canteen/canteen-admin.component').then(m => m.CanteenAdminComponent) },
       { path: 'pedagogy/lists/students', loadComponent: () => import('./features/pedagogy-lists/pedagogy-lists.component').then(m => m.PedagogyListsComponent) },
       { path: 'pedagogy/lists/teachers', loadComponent: () => import('./features/pedagogy-lists/pedagogy-lists.component').then(m => m.PedagogyTeachersListComponent) },
+      { path: 'exam-invigilation', loadComponent: () => import('./features/assessment-planning/exam-invigilation.component').then(m => m.ExamInvigilationComponent) },
       { path: 'assessment-planning', loadComponent: () => import('./features/assessment-planning/assessment-planning-admin.component').then(m => m.AssessmentPlanningAdminComponent) },
       { path: 'assessment-planning/teacher', loadComponent: () => import('./features/assessment-planning/assessment-planning-portal.component').then(m => m.AssessmentPlanningPortalComponent), data: { audience: 'teacher' } },
       { path: 'assessment-planning/parent', loadComponent: () => import('./features/assessment-planning/assessment-planning-portal.component').then(m => m.AssessmentPlanningPortalComponent), data: { audience: 'parent' } },
@@ -181,6 +182,7 @@ export const routes: Routes = [
         loadComponent: () => import('./features/access-management/access-management.component').then(m => m.AccessManagementComponent),
       },
 
+      { path: 'grade-statistics', loadComponent: () => import('./features/term-evaluations/grade-statistics.component').then(m => m.GradeStatisticsComponent) },
       {
         path: 'term-evaluations/statistics',
         loadComponent: () => import('./features/term-evaluations/evaluation-statistics.component').then(m => m.EvaluationStatisticsComponent),

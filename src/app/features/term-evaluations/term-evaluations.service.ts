@@ -27,5 +27,6 @@ export class TermEvaluationsService {
  parentReports(studentId:number){return this.http.get<Record<string,unknown>[]>(`${this.base}/parent/students/${studentId}/reports`);}
  parentAvailability(studentId:number){return this.http.get<Record<string,any>[]>(`${this.base}/parent/students/${studentId}/availability`);}
  parentReportPdf(id:number){return this.http.get(`${this.base}/parent/reports/${id}/pdf`,{responseType:'blob'});}
+ statsPdf(campaignId:number,filters:Record<string,string>){return this.http.get(`${this.base}/admin/campaigns/${campaignId}/statistics/pdf`,{params:filters,responseType:'blob'});}
  stats(campaignId:number,endpoint:'summary'|'teachers'|'assignments'|'students',filters:Record<string,string>={}){return this.http.get<any>(`${this.base}/admin/campaigns/${campaignId}/statistics/${endpoint}`,{params:filters});}
 }

@@ -1,3 +1,4 @@
+import { AccountStatusComponent } from '../../../../shared/account-status.component';
 import { PaginatedTableDirective } from '../../../../shared/directives/paginated-table.directive';
 import { CommonModule } from '@angular/common';
 
@@ -39,7 +40,7 @@ import { AccountActivationService } from '../../../../core/services/account-acti
 
   standalone: true,
 
-  imports: [PaginatedTableDirective, 
+  imports: [AccountStatusComponent, PaginatedTableDirective, 
     CommonModule,
     FormsModule
   ],
