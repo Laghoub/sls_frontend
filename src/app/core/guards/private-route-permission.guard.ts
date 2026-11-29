@@ -91,7 +91,10 @@ export const privateRoutePermissionGuard: CanActivateChildFn = (_route, state) =
   if (path === '/access-denied') return true;
   if (path === '/assessment-planning/teacher') return auth.hasRole('ENSEIGNANT') || auth.hasPermission('PORTAIL_ENSEIGNANT_ACCEDER');
   if (path === '/assessment-planning/parent') return auth.hasRole('PARENT') || auth.hasPermission('PORTAIL_PARENT_ACCEDER');
+  if (path === '/my-space/exam-invigilation') return auth.hasPermission('PORTAIL_ENSEIGNANT_ACCEDER');
+  if (path === '/exam-invigilation') return auth.hasRole('ADMIN') || auth.hasPermission('SURVEILLANCE_EXAMEN_CONSULTER') || auth.hasPermission('SURVEILLANCE_EXAMEN_AFFECTER');
   if (path === '/assessment-planning') return auth.hasRole('ADMIN') || auth.hasPermission('PLANNING_EVALUATION_CONSULTER');
+  if (path === '/grade-statistics') return auth.hasPermission('EVALUATION_TRIMESTRIELLE_CONTROLER') || auth.hasRole('ADMIN');
   // L'administrateur global accède aux routes privées administratives.
   if (auth.hasRole('ADMIN')) return true;
   if (path === '/dashboard') {

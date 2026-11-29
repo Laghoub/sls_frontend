@@ -8,5 +8,6 @@ export const EMPLOYEE_PORTAL_ROUTES: Routes = [
  {path:'exercises',loadComponent:()=>import('./pages/exercises/exercises.component').then(m=>m.TeacherExercisesComponent)},
  {path:'appointments',loadComponent:()=>import('../appointments/teacher-appointments.component').then(m=>m.TeacherAppointmentsComponent)},
  {path:'term-evaluations',loadComponent:()=>import('../term-evaluations/teacher-term-evaluations.component').then(m=>m.TeacherTermEvaluationsComponent)},
+ {path:'exam-invigilation',data:{mine:true},loadComponent:()=>import('../assessment-planning/exam-invigilation.component').then(m=>m.ExamInvigilationComponent)},
  {path:'evaluations',loadComponent:()=>import('./pages/evaluations/teacher-evaluations.component').then(m=>m.TeacherEvaluationsComponent)}
 ];

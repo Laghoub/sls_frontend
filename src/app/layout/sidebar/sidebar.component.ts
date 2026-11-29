@@ -44,6 +44,7 @@ export class SidebarComponent {
       permission: 'PORTAIL_ENSEIGNANT_ACCEDER',
       children: [
         { label: 'Tableau de bord', icon: 'bi bi-speedometer2', route: '/my-space', permission: 'PORTAIL_ENSEIGNANT_ACCEDER' },
+        { label: 'Mes surveillances', icon: 'bi bi-calendar-check', route: '/my-space/exam-invigilation', permission: 'PORTAIL_ENSEIGNANT_ACCEDER' },
         { label: 'Devoirs et examens', icon: 'bi bi-calendar-event', route: '/assessment-planning/teacher', permission: 'PORTAIL_ENSEIGNANT_ACCEDER' },
         { label: 'Mes classes & élèves', icon: 'bi bi-people', route: '/my-space/classes', permission: 'PORTAIL_ENSEIGNANT_CLASSES' },
         { label: 'Mon emploi du temps', icon: 'bi bi-calendar-week', route: '/my-space/timetable', permission: 'PORTAIL_ENSEIGNANT_EMPLOI_DU_TEMPS' },
@@ -171,6 +172,7 @@ export class SidebarComponent {
       label: 'Pédagogie',
       icon: 'bi bi-journal-bookmark',
       children: [
+        { label: 'Affectation des surveillances', icon: 'bi bi-calendar-check', route: '/exam-invigilation', permission: 'SURVEILLANCE_EXAMEN_CONSULTER' },
         { label: 'Planification devoirs et examens', icon: 'bi bi-calendar2-week', route: '/assessment-planning', permission: 'PLANNING_EVALUATION_CONSULTER' },
         { label: 'Liste des élèves', icon: 'bi bi-people', route: '/pedagogy/lists/students', permission: 'ELEVE_CONSULTER' },
         { label: 'Liste des enseignants', icon: 'bi bi-person-video3', route: '/pedagogy/lists/teachers', permission: 'ENSEIGNANT_CONSULTER' },
@@ -206,6 +208,7 @@ export class SidebarComponent {
       icon: 'bi bi-shield-lock',
       children: [
         { label: "Profils & droits d'accès", icon: 'bi bi-person-lock', route: '/access-management', permission: 'ROLE_CONSULTER' },
+        { label: 'Suivi des notes', icon: 'bi bi-bar-chart', route: '/grade-statistics', permission: 'EVALUATION_TRIMESTRIELLE_CONTROLER' },
         { label: 'Évaluations trimestrielles', icon: 'bi bi-journal-check', route: '/term-evaluations', permission: 'EVALUATION_TRIMESTRIELLE_CAMPAGNE_GERER' },
         { label: 'Réceptions parents–enseignants', icon: 'bi bi-calendar-event', route: '/appointments-admin', permission: 'RENDEZ_VOUS_ADMIN' },
         { label: 'Traçabilité', icon: 'bi bi-clock-history', route: '/audit', permission: 'AUDIT_CONSULTER' },
@@ -339,6 +342,7 @@ export class SidebarComponent {
       return true;
     }
 
+    if (item.route === '/exam-invigilation') return this.auth.hasRole('ADMIN') || this.auth.hasPermission('SURVEILLANCE_EXAMEN_CONSULTER') || this.auth.hasPermission('SURVEILLANCE_EXAMEN_AFFECTER');
     if (item.children?.length) {
       return item.children.some((child) => this.hasAccess(child));
     }
