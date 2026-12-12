@@ -172,6 +172,7 @@ export class SidebarComponent {
       label: 'Pédagogie',
       icon: 'bi bi-journal-bookmark',
       children: [
+        { label: 'Notes du devoir en ligne', icon: 'bi bi-clipboard-data', route: '/pedagogy/online-quiz-results' },
         { label: 'Affectation des surveillances', icon: 'bi bi-calendar-check', route: '/exam-invigilation', permission: 'SURVEILLANCE_EXAMEN_CONSULTER' },
         { label: 'Planification devoirs et examens', icon: 'bi bi-calendar2-week', route: '/assessment-planning', permission: 'PLANNING_EVALUATION_CONSULTER' },
         { label: 'Liste des élèves', icon: 'bi bi-people', route: '/pedagogy/lists/students', permission: 'ELEVE_CONSULTER' },
@@ -334,6 +335,7 @@ export class SidebarComponent {
   }
 
   hasAccess(item: SidebarItem): boolean {
+    if (item.route === '/pedagogy/online-quiz-results') return this.auth.hasRole('ADMIN');
     // Garde-fou : l'administrateur global doit toujours pouvoir revenir
     // à la gestion des profils et droits afin d'éviter un verrouillage
     // accidentel de l'administration. Tous les autres menus restent
