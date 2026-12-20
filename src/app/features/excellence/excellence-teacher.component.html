@@ -1,0 +1,51 @@
+<div class="teacher-vote">
+  <header class="hero">
+    <div><a routerLink="/my-space" class="back"><i class="bi bi-arrow-left"></i> Mon espace</a><h1>Vote de l’élève du trimestre</h1><p>Les distinctions de l’excellence · وسام التميز</p></div>
+    <i class="bi bi-trophy" aria-hidden="true"></i>
+  </header>
+  <div class="toolbar" *ngIf="status"><div><strong>{{status.titleFr||'Campagne de vote'}}</strong><small *ngIf="status.term">Trimestre {{status.term}} <ng-container *ngIf="status.closesAt"> · Clôture : {{dateLabel(status.closesAt)}}</ng-container></small></div><button type="button" class="secondary" (click)="load()" [disabled]="loading||busy"><i class="bi bi-arrow-clockwise"></i> Actualiser</button></div>
+  <p *ngIf="error" class="error" role="alert"><i class="bi bi-exclamation-circle"></i> {{error}}</p>
+  <section class="panel centered" *ngIf="loading"><span class="spinner"></span><p>Vérification de la campagne…</p></section>
+  <ng-container *ngIf="!loading">
+    <section class="panel centered" *ngIf="!status&&!busy"><h2>Vérifier la disponibilité du vote</h2><button class="primary" type="button" (click)="load()">Réessayer</button></section>
+    <ng-container *ngIf="status as campaign">
+      <section class="panel centered" *ngIf="campaign.voted">
+        <span class="state-icon success"><i class="bi bi-check2-circle"></i></span><h2>Votre vote a été enregistré</h2><p>Merci pour votre participation. Vous avez déjà voté pour cette campagne, depuis votre compte ou avec votre code individuel. Aucun second vote n’est possible.</p>
+        <a class="secondary" routerLink="/resultats-distinctions"><i class="bi bi-award"></i> Consulter les résultats</a>
+      </section>
+      <section class="panel centered" *ngIf="!campaign.voted&&!campaign.open">
+        <span class="state-icon"><i class="bi bi-calendar-event"></i></span><h2>Le vote n’est pas ouvert</h2><p *ngIf="campaign.opensAt">Ouverture : {{dateLabel(campaign.opensAt)}}</p><p>Résultats : {{dateLabel(campaign.resultsAt)}}</p><button class="secondary" (click)="load()" type="button" [disabled]="busy">Actualiser</button>
+      </section>
+      <section class="panel centered" *ngIf="!campaign.voted&&campaign.open&&!campaign.eligible">
+        <span class="state-icon"><i class="bi bi-person-lock"></i></span><h2>Vous n’êtes pas éligible à cette campagne</h2><p>Votre compte n’est associé à aucun cycle d’enseignement de cette campagne. Contactez l’administration si nécessaire.</p>
+      </section>
+      <section class="panel centered" *ngIf="!campaign.voted&&campaign.open&&campaign.eligible&&!disclosureReady">
+        <h2>Le vote sécurisé est indisponible</h2><button class="secondary" type="button" (click)="load()">Actualiser</button>
+      </section>
+      <section class="panel" *ngIf="canVote">
+        <div class="heading"><span class="heading-icon"><i class="bi bi-person-check"></i></span><div><h2>Choisissez votre élève</h2><p>Vous disposez d’un seul vote, tous modes de participation confondus.</p></div></div>
+        <div class="privacy"><i class="bi bi-shield-lock"></i><span>{{voteNotice}} Aucun code n’est nécessaire.</span></div>
+        <label class="field">Cycle de vote<select [(ngModel)]="cycle" (ngModelChange)="changeCycle()" [disabled]="busy||!!campaign.votingCycle||campaign.cycles.length===1"><option [ngValue]="null">Choisir un cycle</option><option *ngFor="let c of campaign.cycles" [ngValue]="c">{{cycleLabel(c)}}</option></select></label>
+        <p class="muted" *ngIf="campaign.votingCycle">Cycle déjà défini pour votre participation.</p>
+        <form (ngSubmit)="search()" class="search">
+          <label class="field">Nom ou prénom de l’élève<input name="query" type="search" dir="auto" [(ngModel)]="query" (ngModelChange)="changeQuery()" maxlength="120" [disabled]="busy||!cycle" placeholder="Rechercher en arabe…"></label>
+          <button type="submit" class="primary" [disabled]="!canSearch"><i class="bi bi-search"></i> {{busy?'Patientez…':'Rechercher'}}</button>
+        </form>
+        <p class="muted">Entrez au moins deux caractères du nom ou du prénom tel qu’il apparaît dans la liste des élèves.</p>
+        <p *ngIf="searched&&!candidates.length" class="empty">Aucun élève trouvé dans ce cycle. Essayez une autre orthographe.</p>
+        <div class="candidates">
+          <button type="button" *ngFor="let c of candidates" [class.chosen]="selected?.id===c.id" [attr.aria-pressed]="selected?.id===c.id" [disabled]="busy" (click)="choose(c)">
+            <span class="avatar"><i class="bi bi-mortarboard"></i></span><span class="student"><strong dir="auto">{{c.last_name}} {{c.first_name}}</strong><small dir="auto">{{c.class_name}} <ng-container *ngIf="c.stream">· {{c.stream}}</ng-container></small></span><i [class]="selected?.id===c.id?'bi bi-check-circle-fill':'bi bi-circle'"></i>
+          </button>
+        </div>
+        <p class="muted" *ngIf="candidates.length===20">20 résultats maximum. Affinez votre recherche si nécessaire.</p>
+        <div class="confirmation" *ngIf="selected as choice">
+          <h3>Votre choix : <bdi>{{choice.last_name}} {{choice.first_name}}</bdi></h3>
+          <label class="check"><input type="checkbox" [(ngModel)]="confirmed" [disabled]="busy"><span>J’ai compris que mon identité et mon choix peuvent être consultés par l’administration. Je confirme définitivement mon vote.</span></label>
+          <button class="primary" type="button" (click)="vote()" [disabled]="!confirmed||busy"><i class="bi bi-check2-square"></i> {{busy?'Envoi en cours…':'Valider mon vote'}}</button>
+        </div>
+      </section>
+    </ng-container>
+    <section *ngIf="busy&&!status" class="panel centered"><span class="spinner"></span><p>Vérification de votre participation…</p></section>
+  </ng-container>
+</div>
