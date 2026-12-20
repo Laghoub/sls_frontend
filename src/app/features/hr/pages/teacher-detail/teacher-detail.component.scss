@@ -1,1 +1,37 @@
 @use '../../shared/hr.scss';
+
+.assignment-grid{align-items:start}
+.assignment-grid.read-only{grid-template-columns:1fr}
+.assignment-form{margin-top:14px}
+.assignment-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.assignment-list-heading h2{flex:1}
+.assignment-loading{padding:10px 0}
+.assignment-record{padding:15px 4px;display:grid;gap:10px}
+.assignment-record:last-child{padding-bottom:4px}
+.assignment-summary{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.assignment-description{min-width:0}
+.assignment-description strong{font-size:14px;overflow-wrap:anywhere}
+.assignment-description .assignment-period{color:#64748b;font-size:12px;line-height:1.55;margin-top:3px}
+.assignment-record .assignment-status{display:inline-flex;white-space:nowrap;flex-shrink:0;align-items:center;font-size:11px;line-height:1.4;margin:0}
+.assignment-status.closed{background:#edf1f5;color:#475569}
+.assignment-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.assignment-actions .btn{min-height:34px}
+.assignment-end-btn{background:#fff8e9;border-color:#f0d7a2;color:#995315}
+.assignment-end-btn:hover:not(:disabled){background:#fcefd1}
+.assignment-dialog{width:min(540px,100%);box-sizing:border-box}
+.assignment-dialog .modal-head{align-items:flex-start;gap:12px}
+.assignment-dialog .modal-head .muted{margin-top:6px}
+.assignment-dialog .icon-btn{flex:none}
+.assignment-dialog .icon-btn:disabled{opacity:.5;cursor:not-allowed}
+.assignment-note{display:flex;gap:10px;align-items:flex-start;background:#eff6ff;color:#244a70;border:1px solid #d6e5f7;border-radius:11px;padding:13px;font-size:13px;line-height:1.6;margin-bottom:16px}
+.assignment-note i{font-size:17px;flex:none}
+.assignment-note.warning{background:#fff8e9;color:#87500e;border-color:#f0d7a2}
+.assignment-note.danger{background:#fff1f1;color:#982525;border-color:#f1caca}
+.assignment-note strong{display:block;margin-bottom:4px}
+.assignment-modal-message{margin-top:14px;margin-bottom:0;align-items:flex-start;overflow-wrap:anywhere}
+.assignment-modal-message span{min-width:0}
+@media(max-width:760px){
+  .assignment-actions{justify-content:flex-start}
+  .assignment-actions .btn{flex:1}
+  .assignment-list-heading h2{font-size:16px}
+}

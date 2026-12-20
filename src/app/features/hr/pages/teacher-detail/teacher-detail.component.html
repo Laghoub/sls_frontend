@@ -1,7 +1,91 @@
-<div class="hr-page">@if(teacher();as t){<div class="detail-head"><div class="profile"><div class="avatar">{{t.firstName.charAt(0)}}{{t.lastName.charAt(0)}}</div><div><div class="eyebrow">{{t.employeeNumber}}</div><h1>{{t.firstName}} {{t.lastName}}</h1><div class="muted">{{t.positionTitle}}</div></div></div><div class="toolbar"><select [ngModel]="t.status" (ngModelChange)="status($event)"><option value="ACTIVE">Actif</option><option value="ON_LEAVE">En congé</option><option value="SUSPENDED">Suspendu</option><option value="ENDED">Sorti</option></select><a routerLink="/hr/teachers" class="btn btn-light">Retour</a></div></div>@if(error()){<div class="notice error">{{error()}}</div>}@if(success()){<div class="notice success">{{success()}}</div>}<div class="tabs"><button class="tab" [class.active]="tab==='subjects'" (click)="tab='subjects'">Matières</button><button class="tab" [class.active]="tab==='assignments'" (click)="tab='assignments'">Affectations</button><button class="tab" [class.active]="tab==='compensation'" (click)="tab='compensation'">Rémunération</button></div>
+<div class="hr-page"><div [attr.inert]="assignmentAction?'':null">@if(teacher();as t){<div class="detail-head"><div class="profile"><div class="avatar">{{t.firstName.charAt(0)}}{{t.lastName.charAt(0)}}</div><div><div class="eyebrow">{{t.employeeNumber}}</div><h1>{{t.firstName}} {{t.lastName}}</h1><div class="muted">{{t.positionTitle}}</div></div></div><div class="toolbar"><select [ngModel]="t.status" (ngModelChange)="status($event)"><option value="ACTIVE">Actif</option><option value="ON_LEAVE">En congé</option><option value="SUSPENDED">Suspendu</option><option value="ENDED">Sorti</option></select><a routerLink="/hr/teachers" class="btn btn-light">Retour</a></div></div>@if(error()){<div class="notice error">{{error()}}</div>}@if(success()){<div class="notice success">{{success()}}</div>}<div class="tabs"><button class="tab" [class.active]="tab==='subjects'" (click)="tab='subjects'">Matières</button><button class="tab" [class.active]="tab==='assignments'" (click)="tab='assignments'">Affectations</button><button class="tab" [class.active]="tab==='compensation'" (click)="tab='compensation'">Rémunération</button></div>
 @if(tab==='subjects'){<div class="grid-2"><div class="card"><h2>Matières enseignées</h2><div class="chips" style="margin-top:14px">@for(s of t.subjects;track s.id){<span class="subject-pill">{{s.name}} <button (click)="removeSubject(s)"><i class="bi bi-x"></i></button></span>}@if(t.subjects.length===0){<span class="muted">Aucune matière affectée.</span>}</div></div><div class="card"><h2>Ajouter une matière</h2><div class="field" style="margin-top:14px"><select [(ngModel)]="subjectId"><option [ngValue]="null">Sélectionner</option>@for(s of availableSubjects();track s.id){<option [ngValue]="s.id">{{s.code}} · {{s.name}}</option>}</select></div><button class="btn btn-primary" style="margin-top:12px" (click)="addSubject()">Ajouter</button></div></div>}
-@if(tab==='assignments'){<div class="grid-2"><div class="card"><h2>Nouvelle affectation</h2><div class="grid-2" style="margin-top:14px"><div class="field"><label>Année *</label><select [(ngModel)]="assign.schoolYearId"><option [ngValue]="null">—</option>@for(y of years();track y.id){<option [ngValue]="y.id">{{y.label}}</option>}</select></div><div class="field"><label>Matière *</label><select [(ngModel)]="assign.subjectId"><option [ngValue]="null">—</option>@for(s of t.subjects;track s.id){<option [ngValue]="s.id">{{s.name}}</option>}</select></div><div class="field"><label>Classe *</label><select [(ngModel)]="assign.classGroupId"><option [ngValue]="null">—</option>@for(c of classes();track c.id){@if(!assign.schoolYearId||c.schoolYearId===assign.schoolYearId){<option [ngValue]="c.id">{{c.name}}</option>}}</select></div><div class="field"><label>Début *</label><input type="date" [(ngModel)]="assign.startDate"></div><div class="field"><label>Fin</label><input type="date" [(ngModel)]="assign.endDate"></div></div><button class="btn btn-primary" style="margin-top:12px" (click)="createAssignment()">Affecter</button></div><div class="card"><h2>Affectations actuelles & historiques</h2>@for(a of assignments();track a.id){<div class="record"><strong>{{a.classGroupName}} · {{a.subjectName}}</strong><span>{{a.schoolYear}} · {{a.startDate}} → {{a.endDate||'en cours'}}</span><div>@if(!a.endDate){<button class="btn btn-light btn-sm" (click)="askEnd(a)">Clôturer</button>}</div></div>}@if(assignments().length===0){<div class="empty">Aucune affectation.</div>}</div></div>}
+@if(tab==='assignments'){
+  <div class="grid-2 assignment-grid" [class.read-only]="!canManageAssignments">
+    @if(canManageAssignments){
+      <div class="card">
+        <h2>Nouvelle affectation</h2>
+        <div class="grid-2 assignment-form">
+          <div class="field"><label for="assign-year">Année *</label><select id="assign-year" [(ngModel)]="assign.schoolYearId" (ngModelChange)="assign.classGroupId=null" [disabled]="assignmentControlsDisabled"><option [ngValue]="null">—</option>@for(y of years();track y.id){<option [ngValue]="y.id">{{y.label}}</option>}</select></div>
+          <div class="field"><label for="assign-subject">Matière *</label><select id="assign-subject" [(ngModel)]="assign.subjectId" [disabled]="assignmentControlsDisabled"><option [ngValue]="null">—</option>@for(s of t.subjects;track s.id){<option [ngValue]="s.id">{{s.name}}</option>}</select></div>
+          <div class="field"><label for="assign-class">Classe *</label><select id="assign-class" [(ngModel)]="assign.classGroupId" [disabled]="assignmentControlsDisabled"><option [ngValue]="null">—</option>@for(c of classes();track c.id){@if(!assign.schoolYearId||c.schoolYearId===assign.schoolYearId){<option [ngValue]="c.id">{{c.name}}</option>}}</select></div>
+          <div class="field"><label for="assign-start">Début *</label><input id="assign-start" type="date" [(ngModel)]="assign.startDate" [disabled]="assignmentControlsDisabled"></div>
+          <div class="field"><label for="assign-end">Fin</label><input id="assign-end" type="date" [(ngModel)]="assign.endDate" [attr.min]="assign.startDate||null" [disabled]="assignmentControlsDisabled"></div>
+        </div>
+        <button type="button" class="btn btn-primary" style="margin-top:12px" (click)="createAssignment()" [disabled]="assignmentControlsDisabled||!assign.schoolYearId||!assign.subjectId||!assign.classGroupId||!assign.startDate"><i class="bi bi-plus-lg"></i> Affecter</button>
+      </div>
+    }
+    <div class="card assignments-card">
+      <div class="assignment-list-heading">
+        <h2>Affectations actuelles &amp; historiques</h2>
+        <button id="refresh-assignments" class="btn btn-light btn-sm" type="button" (click)="refreshAssignments()" [disabled]="assignmentBusy()||assignmentLoading()||!!assignmentAction"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
+      </div>
+      @if(assignmentNeedsRefresh()){<div class="assignment-note warning assignment-loading" role="status"><i class="bi bi-arrow-clockwise"></i><div>Actualisez la liste avant toute nouvelle modification.</div></div>}
+      @if(assignmentLoading()){<div class="muted assignment-loading" role="status">Actualisation des affectations…</div>}
+      @for(a of assignments();track a.id){
+        <article class="record assignment-record">
+          <div class="assignment-summary">
+            <div class="assignment-description">
+              <strong>{{a.classGroupName}} · {{a.subjectName}}</strong>
+              <span class="assignment-period">{{a.schoolYear}} · {{a.startDate | date:'dd/MM/yyyy'}} → {{a.endDate ? (a.endDate | date:'dd/MM/yyyy') : 'en cours'}}</span>
+            </div>
+            <span class="badge assignment-status" [class.active]="a.status==='ACTIVE'&&(!a.endDate||a.endDate>=today)" [class.warn]="a.status==='SUSPENDED'||(a.status==='ACTIVE'&&!!a.endDate&&a.endDate<today)" [class.closed]="a.status==='ENDED'">{{assignmentStatus(a)}}</span>
+          </div>
+          @if(canManageAssignments&&a.status!=='ENDED'){
+            <div class="assignment-actions" aria-label="Actions de l’affectation">
+              @if(canEditAssignment(a)){<button class="btn btn-light btn-sm" type="button" [disabled]="assignmentControlsDisabled" (click)="openAssignmentAction('edit',a,$event)" [attr.aria-label]="'Modifier les dates de '+a.classGroupName+' '+a.subjectName"><i class="bi bi-pencil-square"></i> Modifier</button>}
+              @if(canEndAssignment(a)){<button class="btn btn-sm assignment-end-btn" type="button" [disabled]="assignmentControlsDisabled" (click)="openAssignmentAction('end',a,$event)" [attr.aria-label]="'Clôturer '+a.classGroupName+' '+a.subjectName"><i class="bi bi-calendar-check"></i> Clôturer</button>}
+              @if(canDeleteAssignment(a)){<button class="btn btn-danger btn-sm" type="button" [disabled]="assignmentControlsDisabled" (click)="openAssignmentAction('delete',a,$event)" [attr.aria-label]="'Supprimer '+a.classGroupName+' '+a.subjectName"><i class="bi bi-trash3"></i> Supprimer</button>}
+            </div>
+          }
+        </article>
+      }
+      @if(assignments().length===0&&!assignmentLoading()){<div class="empty">Aucune affectation.</div>}
+    </div>
+  </div>
+}
 @if(tab==='compensation'){<div class="grid-2"><div class="card"><h2>Nouveau plan de rémunération</h2><div class="grid-2" style="margin-top:14px"><div class="field"><label>Type *</label><select [(ngModel)]="plan.compensationType"><option value="MONTHLY">Mensuel</option><option value="HOURLY">Horaire</option><option value="MIXED">Mixte</option></select></div><div class="field"><label>Année</label><select [(ngModel)]="plan.schoolYearId"><option [ngValue]="null">Général</option>@for(y of years();track y.id){<option [ngValue]="y.id">{{y.label}}</option>}</select></div>@if(plan.compensationType!=='HOURLY'){<div class="field"><label>Salaire mensuel</label><input type="number" [(ngModel)]="plan.monthlySalary"></div>}@if(plan.compensationType!=='MONTHLY'){<div class="field"><label>Tarif horaire de base</label><input type="number" [(ngModel)]="plan.hourlyRate"></div>}<div class="field"><label>Part fixe complémentaire</label><input type="number" [(ngModel)]="plan.fixedPart"></div><div class="field"><label>Heures mensuelles prévues</label><input type="number" [(ngModel)]="plan.expectedMonthlyHours"></div><div class="field"><label>Valide du *</label><input type="date" [(ngModel)]="plan.effectiveFrom"></div><div class="field"><label>Au</label><input type="date" [(ngModel)]="plan.effectiveUntil"></div></div><button class="btn btn-primary" style="margin-top:12px" (click)="createPlan()">Créer le plan</button></div><div class="card"><h2>Historique des plans</h2>@for(p of plans();track p.id){<div class="record"><strong>{{p.type}} <span class="chip">{{p.status}}</span></strong><span>Mensuel {{money(p.monthlySalary)}} · Horaire {{money(p.hourlyRate)}}</span><small>{{p.effectiveFrom}} → {{p.effectiveUntil||'en cours'}}</small></div>}@if(plans().length===0){<div class="empty">Aucun plan.</div>}</div><div class="card"><h2>Tarif horaire spécifique</h2><div class="grid-2" style="margin-top:14px"><div class="field"><label>Année *</label><select [(ngModel)]="rate.schoolYearId"><option [ngValue]="null">—</option>@for(y of years();track y.id){<option [ngValue]="y.id">{{y.label}}</option>}</select></div><div class="field"><label>Type de travail</label><input [(ngModel)]="rate.workType"></div><div class="field"><label>Classe</label><select [(ngModel)]="rate.classGroupId"><option [ngValue]="null">Toutes</option>@for(c of classes();track c.id){@if(!rate.schoolYearId||c.schoolYearId===rate.schoolYearId){<option [ngValue]="c.id">{{c.name}}</option>}}</select></div><div class="field"><label>Matière</label><select [(ngModel)]="rate.subjectId"><option [ngValue]="null">Toutes</option>@for(s of t.subjects;track s.id){<option [ngValue]="s.id">{{s.name}}</option>}</select></div><div class="field"><label>Tarif horaire *</label><input type="number" [(ngModel)]="rate.hourlyRate"></div><div class="field"><label>Valide du *</label><input type="date" [(ngModel)]="rate.effectiveFrom"></div></div><button class="btn btn-primary" style="margin-top:12px" (click)="createRate()">Ajouter le tarif</button></div><div class="card"><h2>Grille tarifaire</h2><div class="table-wrap"><table appPaginatedTable class="table"><thead><tr><th>Classe</th><th>Matière</th><th>Type</th><th>Tarif</th><th>Période</th></tr></thead><tbody>@for(r of rates();track r.id){<tr><td>{{r.classGroupName||'Toutes'}}</td><td>{{r.subjectName||'Toutes'}}</td><td>{{r.workType}}</td><td class="money">{{money(r.hourlyRate)}}</td><td>{{r.effectiveFrom}} → {{r.effectiveUntil||'…'}}</td></tr>}</tbody></table></div></div></div>}
 }
-@if(endTarget){<div class="modal-backdrop"><div class="modal"><div class="modal-head"><div><div class="eyebrow">Clôturer une affectation</div><h2>{{endTarget.classGroupName}} · {{endTarget.subjectName}}</h2></div><button class="icon-btn" (click)="endTarget=null"><i class="bi bi-x-lg"></i></button></div><div class="modal-body"><div class="notice error">Cette action met fin à l’affectation à la date choisie tout en conservant son historique.</div><div class="field"><label>Date de fin *</label><input type="date" [(ngModel)]="endDate"></div></div><div class="modal-foot"><button class="btn btn-light" (click)="endTarget=null">Annuler</button><button class="btn btn-danger" (click)="confirmEnd()">Confirmer la clôture</button></div></div></div>}
+</div>
+@if(assignmentAction;as action){
+  <div class="modal-backdrop">
+    <section id="assignment-dialog" class="modal assignment-dialog" role="dialog" aria-modal="true" aria-labelledby="assignment-dialog-title" (keydown.tab)="trapAssignmentFocus($event)">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow">{{action.kind==='edit'?'Modification des dates':action.kind==='end'?'Clôture de l’affectation':'Suppression de l’affectation'}}</div>
+          <h2 id="assignment-dialog-title">{{action.target.classGroupName}} · {{action.target.subjectName}}</h2>
+          <div class="muted">{{action.target.teacherName}} · {{action.target.schoolYear}}</div>
+        </div>
+        <button type="button" id="assignment-dialog-initial" class="icon-btn" aria-label="Fermer" (click)="closeAssignmentAction()" [disabled]="assignmentBusy()"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="modal-body">
+        @if(action.kind==='edit'){
+          <div class="assignment-note"><i class="bi bi-info-circle"></i><div>Modifiez uniquement les dates. La classe, la matière et l’enseignant sont conservés.</div></div>
+          <div class="grid-2 assignment-form">
+            <div class="field"><label for="assignment-edit-start">Date de début *</label><input id="assignment-edit-start" type="date" [(ngModel)]="editStartDate" (ngModelChange)="clearAssignmentError()" [attr.min]="actionYear?.startDate??null" [attr.max]="actionYear?.endDate??null" [disabled]="assignmentBusy()||assignmentUncertain()"></div>
+            <div class="field"><label for="assignment-edit-end">Date de fin</label><input id="assignment-edit-end" type="date" [(ngModel)]="editEndDate" (ngModelChange)="clearAssignmentError()" [attr.min]="editStartDate||null" [attr.max]="actionYear?.endDate??null" [disabled]="assignmentBusy()||assignmentUncertain()"><small class="field-help">Laissez vide pour une fin non définie.</small></div>
+          </div>
+        } @else if(action.kind==='end'){
+          <div class="assignment-note warning"><i class="bi bi-calendar-check"></i><div>La clôture conserve les notes, les évaluations et l’historique. Les créneaux futurs concernés doivent avoir été ajustés dans l’emploi du temps.</div></div>
+          <div class="field"><label for="assignment-close-date">Dernier jour de l’affectation *</label><input id="assignment-close-date" type="date" [(ngModel)]="editEndDate" (ngModelChange)="clearAssignmentError()" [attr.min]="action.target.startDate" [attr.max]="closeMax" [disabled]="assignmentBusy()||assignmentUncertain()"></div>
+        } @else {
+          <div class="assignment-note danger"><i class="bi bi-exclamation-triangle"></i><div><strong>Confirmer la suppression définitive ?</strong><div>Cette action est réservée aux affectations créées par erreur et sans données liées. Le serveur refusera la suppression si l’affectation est déjà utilisée.</div></div></div>
+        }
+        @if(assignmentError()){<div class="notice error assignment-modal-message" role="alert"><i class="bi bi-exclamation-circle"></i><span>{{assignmentError()}}</span></div>}
+        @if(assignmentValidation&&!assignmentError()){<div class="muted assignment-modal-message">{{assignmentValidation}}</div>}
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-light" type="button" (click)="closeAssignmentAction()" [disabled]="assignmentBusy()">Annuler</button>
+        @if(assignmentUncertain()){
+          <button type="button" class="btn btn-primary" (click)="reloadAssignmentsAfterError()" [disabled]="assignmentBusy()"><i class="bi bi-arrow-clockwise"></i> Actualiser la liste</button>
+        } @else {
+          <button class="btn" [class.btn-primary]="action.kind==='edit'" [class.btn-danger]="action.kind==='delete'" [class.assignment-end-btn]="action.kind==='end'" type="button" (click)="confirmAssignmentAction()" [disabled]="assignmentSubmitDisabled">
+            <i [class]="action.kind==='edit'?'bi bi-check-lg':action.kind==='end'?'bi bi-calendar-check':'bi bi-trash3'"></i>
+            {{assignmentBusy()?'Traitement…':action.kind==='edit'?'Enregistrer':action.kind==='end'?'Confirmer la clôture':'Confirmer la suppression'}}
+          </button>
+        }
+      </div>
+    </section>
+  </div>
+}
 </div>
