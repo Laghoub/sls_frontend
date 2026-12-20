@@ -1,0 +1,14 @@
+<section class="podium-section" [attr.dir]="lang==='ar'?'rtl':'ltr'">
+  <h3>{{title}}</h3>
+  <div class="podium-stage" [class.solo]="winners.length===1">
+    <article *ngFor="let w of winners" class="podium-place" [attr.data-position]="position(w)">
+      <div class="laureate">
+        <span class="medal" aria-hidden="true"><i [class]="position(w)===1?'bi bi-trophy-fill':'bi bi-award-fill'"></i></span>
+        <span class="place-label">{{place(w)}}</span>
+        <h4 dir="auto">{{w.display_name}}</h4>
+        <p *ngIf="w.detail" dir="auto">{{w.detail}}</p>
+      </div>
+      <div class="pedestal" aria-hidden="true">{{position(w)}}</div>
+    </article>
+  </div>
+</section>

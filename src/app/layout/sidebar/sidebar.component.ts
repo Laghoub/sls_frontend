@@ -34,6 +34,22 @@ export class SidebarComponent {
       icon: 'bi bi-grid-1x2-fill',
       route: '/dashboard',
     },
+    {
+      label: 'Enquêtes et distinctions',
+      icon: 'bi bi-award-fill',
+      children: [
+        { label: 'Gestion des campagnes', icon: 'bi bi-calendar3', route: '/enquetes-distinctions/campagne' },
+        { label: 'Statistiques de satisfaction', icon: 'bi bi-bar-chart', route: '/enquetes-distinctions/statistiques' },
+        { label: 'Commentaires anonymes', icon: 'bi bi-chat-left-text', route: '/enquetes-distinctions/commentaires' },
+        { label: 'Classement enseignants', icon: 'bi bi-person-badge', route: '/enquetes-distinctions/enseignants' },
+        { label: 'Candidats élèves', icon: 'bi bi-mortarboard', route: '/enquetes-distinctions/candidats' },
+        { label: 'Codes de vote', icon: 'bi bi-key', route: '/enquetes-distinctions/codes' },
+        { label: 'Participation enseignants', icon: 'bi bi-person-check', route: '/enquetes-distinctions/participation' },
+        { label: 'Résultats du vote', icon: 'bi bi-check2-square', route: '/enquetes-distinctions/votes' },
+        { label: 'Publication', icon: 'bi bi-megaphone', route: '/enquetes-distinctions/publication' },
+        { label: 'Diplômes', icon: 'bi bi-award', route: '/enquetes-distinctions/diplomes' },
+      ],
+    },
     { label: 'Menu de la cantine', icon: 'bi bi-cup-hot', route: '/canteen', permission: 'CANTINE_MENU_CONSULTER' },
     { label: 'Gestion du site web', icon: 'bi bi-globe2', route: '/website-admin', permission: 'SITE_WEB_CONSULTER' },
     { label: 'Espace parent · Suivi pédagogique', icon: 'bi bi-house-heart', route: '/parent-space', permission: 'PORTAIL_PARENT_ACCEDER' },
@@ -44,6 +60,7 @@ export class SidebarComponent {
       permission: 'PORTAIL_ENSEIGNANT_ACCEDER',
       children: [
         { label: 'Tableau de bord', icon: 'bi bi-speedometer2', route: '/my-space', permission: 'PORTAIL_ENSEIGNANT_ACCEDER' },
+        { label: 'Vote de l’élève du trimestre', icon: 'bi bi-trophy', route: '/my-space/excellence-vote' },
         { label: 'Mes surveillances', icon: 'bi bi-calendar-check', route: '/my-space/exam-invigilation', permission: 'PORTAIL_ENSEIGNANT_ACCEDER' },
         { label: 'Devoirs et examens', icon: 'bi bi-calendar-event', route: '/assessment-planning/teacher', permission: 'PORTAIL_ENSEIGNANT_ACCEDER' },
         { label: 'Mes classes & élèves', icon: 'bi bi-people', route: '/my-space/classes', permission: 'PORTAIL_ENSEIGNANT_CLASSES' },
@@ -335,6 +352,8 @@ export class SidebarComponent {
   }
 
   hasAccess(item: SidebarItem): boolean {
+    if (item.label === 'Enquêtes et distinctions' || item.route?.startsWith('/enquetes-distinctions/')) return this.auth.hasRole('ADMIN');
+    if (item.route === '/my-space/excellence-vote') return this.auth.hasRole('ENSEIGNANT');
     if (item.route === '/pedagogy/online-quiz-results') return this.auth.hasRole('ADMIN');
     // Garde-fou : l'administrateur global doit toujours pouvoir revenir
     // à la gestion des profils et droits afin d'éviter un verrouillage

@@ -1,0 +1,138 @@
+<div class="ex-public" [attr.dir]="rtl?'rtl':'ltr'" [attr.lang]="lang">
+  <header class="ex-top">
+    <a class="brand" routerLink="/"><img src="assets/logo-site-sciences-lettres.png" alt="Sciences et Lettres"><span>{{t('Groupe scolaire privé','المجمع المدرسي الخاص')}}<strong>{{t('Sciences et Lettres','علوم وآداب')}}</strong></span></a>
+    <div class="top-tools"><a class="home-link" routerLink="/"><i class="bi bi-house-door"></i> {{t('Accueil','الرئيسية')}}</a><div class="lang"><button type="button" [class.active]="!rtl" (click)="setLang('fr')">FR</button><button type="button" [class.active]="rtl" (click)="setLang('ar')">العربية</button></div></div>
+  </header>
+  <section class="banner">
+    <div class="banner-inner"><div class="eyebrow"><i class="bi bi-stars"></i> {{t('Les distinctions de l’excellence','وسام التميز')}}</div>
+      <h1 *ngIf="mode==='survey'">{{t('Votre avis fait la différence','رأيكم يصنع الفرق')}}</h1>
+      <h1 *ngIf="mode==='vote'">{{t('Élisez l’élève du trimestre','صوّت للتلميذ المتميز')}}</h1>
+      <h1 *ngIf="mode==='results'">{{t('Les résultats des distinctions','نتائج وسام التميز')}}</h1>
+      <p *ngIf="mode==='survey'">{{t('Aidez-nous à améliorer la qualité de l’enseignement et de la vie scolaire.','ساعدونا على تحسين جودة التعليم والحياة المدرسية.')}}</p>
+      <p *ngIf="mode==='vote'">{{t('Un vote par enseignant, pour récompenser l’engagement et l’excellence.','صوت واحد لكل أستاذ لتكريم الاجتهاد والتميز.')}}</p>
+      <p *ngIf="mode==='results'">{{t('Célébrons les élèves et les enseignants qui se sont distingués.','نحتفي بالتلاميذ والأساتذة المتميزين.')}}</p>
+    </div><div class="banner-icon" aria-hidden="true"><i [class]="mode==='survey'?'bi bi-chat-heart':mode==='vote'?'bi bi-check2-square':'bi bi-trophy'"></i></div>
+  </section>
+  <main class="content">
+    <nav class="public-nav" [attr.aria-label]="t('Enquêtes et distinctions','الاستبيانات والتكريمات')">
+      <a routerLink="/enquete" [class.active]="mode==='survey'"><i class="bi bi-chat-square-text"></i>{{t('Enquête','استبيان')}}</a>
+      <a routerLink="/vote-distinction" [class.active]="mode==='vote'"><i class="bi bi-check2-square"></i>{{t('Vote enseignant','تصويت الأساتذة')}}</a>
+      <a routerLink="/resultats-distinctions" [class.active]="mode==='results'"><i class="bi bi-award"></i>{{t('Résultats','النتائج')}}</a>
+    </nav>
+    <div class="alert error" role="alert" *ngIf="error"><i class="bi bi-exclamation-circle"></i>{{error}}</div>
+    <section class="panel centered" *ngIf="loading"><span class="spinner"></span><p>{{t('Chargement…','جارٍ التحميل…')}}</p></section>
+    <ng-container *ngIf="!loading">
+      <ng-container *ngIf="mode==='survey'">
+        <section class="panel centered" *ngIf="receipt==='submitted'">
+          <div class="large-icon success"><i class="bi bi-check2-circle"></i></div><h2>{{t('Merci pour votre participation !','شكراً على مشاركتكم!')}}</h2><p>{{t('Votre réponse a été enregistrée. Aucun nouvel envoi depuis ce navigateur n’est autorisé pour cette campagne.','تم تسجيل ردكم. لا يُسمح بإرسال رد آخر من هذا المتصفح لهذه الحملة.')}}</p><a class="primary" routerLink="/">{{t('Retour à l’accueil','العودة إلى الرئيسية')}}</a>
+        </section>
+        <section class="panel centered" *ngIf="receipt==='pending'&&!busy">
+          <div class="large-icon"><i class="bi bi-shield-check"></i></div><h2>{{t('Participation déjà initiée','تم البدء في المشاركة سابقاً')}}</h2><p>{{t('Une tentative d’envoi a déjà été enregistrée depuis ce navigateur. Son résultat ne peut pas être confirmé ici ; aucun nouvel envoi n’est autorisé pour éviter les doublons.','تم تسجيل محاولة إرسال سابقة من هذا المتصفح. لا يمكن تأكيد نتيجتها هنا، ولن يُسمح بإرسال رد آخر لتجنب التكرار.')}}</p><a class="primary" routerLink="/">{{t('Retour','العودة')}}</a>
+        </section>
+        <section class="panel centered" *ngIf="receipt==='unavailable'">
+          <div class="large-icon"><i class="bi bi-shield-exclamation"></i></div><h2>{{t('Stockage du navigateur indisponible','تخزين المتصفح غير متاح')}}</h2><p>{{t('Autorisez le stockage local du site afin de garantir une seule réponse depuis ce navigateur. Aucune donnée personnelle n’y est enregistrée.','يرجى السماح بالتخزين المحلي للموقع لضمان رد واحد من هذا المتصفح. لا تُحفظ بيانات شخصية فيه.')}}</p><button class="primary" type="button" (click)="load()">{{t('Réessayer','إعادة المحاولة')}}</button>
+        </section>
+        <section class="panel centered" *ngIf="receipt!=='submitted'&&receipt!=='pending'&&receipt!=='unavailable'&&!status?.open">
+          <div class="large-icon"><i class="bi bi-calendar-event"></i></div><h2>{{t('L’enquête n’est pas ouverte','الاستبيان غير مفتوح')}}</h2><p *ngIf="status?.opensAt">{{t('Ouverture :','الافتتاح:')}} {{dateLabel(status?.opensAt)}}</p><p>{{t('Les résultats des distinctions seront disponibles le','سيتم عرض نتائج التكريم يوم')}} {{dateLabel(status?.resultsAt)}}.</p><button class="primary" type="button" (click)="load()">{{t('Vérifier','تحقق')}}</button>
+        </section>
+        <section class="panel centered survey-access" *ngIf="status?.open&&receipt==='none'&&!surveyAccessGranted">
+          <div class="large-icon"><i class="bi bi-key"></i></div>
+          <h2>{{t('Code d’accès à l’enquête','رمز الدخول إلى الاستبيان')}}</h2>
+          <ng-container *ngIf="status?.surveyCodeRequired===true;else incompatibleSurvey">
+            <p>{{t('Saisissez le code de six caractères communiqué par l’établissement. Le même code est valable pour les parents et les élèves.','أدخلوا الرمز المكوّن من ستة أحرف أو أرقام الذي أرسلته المؤسسة. الرمز نفسه صالح للأولياء والتلاميذ.')}}</p>
+            <form (ngSubmit)="authorizeSurvey()" class="access-form">
+              <label>{{t('Code d’accès','رمز الدخول')}}<input class="access-input" name="surveyCode" type="text" dir="ltr" [(ngModel)]="surveyCode" (ngModelChange)="surveyCodeChanged()" maxlength="6" [disabled]="accessBusy" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="••••••"></label>
+              <button class="primary" type="submit" [disabled]="!canAuthorizeSurvey"><i class="bi bi-unlock"></i> {{accessBusy?t('Vérification…','جارٍ التحقق…'):t('Accéder au questionnaire','الدخول إلى الاستبيان')}}</button>
+            </form>
+            <p *ngIf="form" class="muted">{{t('Vos réponses déjà saisies sont conservées sur cette page.','تبقى إجاباتكم السابقة محفوظة في هذه الصفحة.')}}</p>
+            <div class="privacy"><i class="bi bi-shield-lock"></i><div><strong>{{t('Enquête anonyme','استبيان مجهول الهوية')}}</strong><p>{{t('Aucun nom ni compte n’est demandé. Merci de répondre une seule fois.','لا يُطلب أي اسم أو حساب. يرجى الإجابة مرة واحدة فقط.')}}</p></div></div>
+          </ng-container>
+          <ng-template #incompatibleSurvey><p>{{t('L’accès sécurisé n’est pas encore disponible.','الدخول الآمن غير متاح حالياً.')}}</p><button class="secondary" type="button" (click)="load()">{{t('Actualiser','تحديث')}}</button></ng-template>
+        </section>
+        <ng-container *ngIf="status?.open&&surveyAccessGranted&&(receipt==='none'||busy)">
+          <div class="survey-progress">
+            <div *ngFor="let label of [t('Votre profil','الصفة والقسم'),t('Enseignement','التعليم'),t('Vie scolaire','الحياة المدرسية'),t('Validation','التأكيد')];let i=index" [class.current]="step===i+1" [class.done]="step>i+1"><span>{{step>i+1?'✓':i+1}}</span><small>{{label}}</small></div>
+          </div>
+          <section class="panel" *ngIf="step===1">
+            <div class="panel-heading"><span class="section-icon"><i class="bi bi-person-check"></i></span><div><h2>{{t('Vous participez en tant que…','تشاركون بصفتكم…')}}</h2><p>{{t('Questionnaire anonyme · environ 3 à 5 minutes','استبيان مجهول الهوية · حوالي 3 إلى 5 دقائق')}}</p></div></div>
+            <div class="privacy"><i class="bi bi-shield-lock"></i><div><strong>{{t('Une participation par campagne','مشاركة واحدة في كل حملة')}}</strong><p>{{t('Aucun nom, compte ou numéro de téléphone n’est demandé. Merci de répondre une seule fois. La participation est mémorisée dans ce navigateur uniquement.','لا يُطلب أي اسم أو حساب أو رقم هاتف. يرجى الإجابة مرة واحدة فقط. تُحفظ المشاركة في هذا المتصفح فقط.')}}</p></div></div>
+            <div class="role-options"><button type="button" [class.chosen]="respondent==='STUDENT'" [attr.aria-pressed]="respondent==='STUDENT'" (click)="respondent='STUDENT'"><i class="bi bi-mortarboard"></i><strong>{{t('Élève','تلميذ')}}</strong></button><button type="button" [class.chosen]="respondent==='PARENT'" [attr.aria-pressed]="respondent==='PARENT'" (click)="respondent='PARENT'"><i class="bi bi-people"></i><strong>{{t('Parent','وليّ أمر')}}</strong></button></div>
+            <div class="form-grid"><label>{{t('Cycle','الطور')}}<select [(ngModel)]="cycle" (ngModelChange)="changeCycle()" [disabled]="formLoading"><option value="">{{t('Tous les cycles','جميع الأطوار')}}</option><option *ngFor="let c of cycles" [value]="c.code">{{cycleLabel(c.code)}}</option></select></label><label>{{t('Classe','القسم')}}<select [(ngModel)]="classId" (ngModelChange)="changeClass()" [disabled]="formLoading"><option [ngValue]="null">{{t('Sélectionnez votre classe','اختر القسم')}}</option><option *ngFor="let c of filteredClasses" [ngValue]="c.class_id">{{c.class_name}}</option></select></label></div>
+            <p *ngIf="!classes.length" class="muted">{{t('Aucune classe disponible pour le moment.','لا توجد أقسام متاحة حالياً.')}}</p>
+            <div class="actions end"><button class="primary" [disabled]="!respondent||!classId||formLoading" type="button" (click)="startSurvey()">{{formLoading?t('Chargement…','جارٍ التحميل…'):t('Commencer','ابدأ')}} <i class="bi bi-arrow-right"></i></button></div>
+          </section>
+          <section class="panel" *ngIf="step===2&&form as questionnaire">
+            <div class="panel-heading"><span class="section-icon"><i class="bi bi-book"></i></span><div><h2>{{t('Évaluation des enseignements','تقييم التعليم')}}</h2><p>{{selectedClass?.class_name}} · {{t('1 = très insatisfait, 10 = très satisfait','1 = غير راضٍ جداً، 10 = راضٍ جداً')}}</p></div></div>
+            <p class="muted">{{t('Évaluez la qualité de l’enseignement. Si vous ne pouvez pas apprécier une matière, laissez « Sans avis ».','قيّم جودة التعليم. إذا لم يكن بإمكانك تقييم مادة، اختر «بدون رأي».')}}</p>
+            <div *ngIf="!questionnaire.questions.length" class="privacy">{{t('Aucune matière n’a été renseignée pour cette classe. Passez à la vie scolaire.','لم تُسجّل مواد لهذا القسم. انتقل إلى الحياة المدرسية.')}}</div>
+            <article class="rating-card" *ngFor="let q of questionnaire.questions;let i=index">
+              <h3>{{q.subject_name}}<small *ngIf="q.teacher_name">{{q.teacher_name}}</small></h3>
+              <ng-container *ngIf="questionAnswers[q.id] as a">
+                <div class="rating-scale" role="group" [attr.aria-label]="q.subject_name"><button type="button" *ngFor="let n of scores" [class.selected]="a.score===n" [attr.aria-pressed]="a.score===n" (click)="a.score=n">{{n}}</button><button type="button" class="no-opinion" [class.selected]="a.score===null" [attr.aria-pressed]="a.score===null" (click)="a.score=null">{{t('Sans avis','بدون رأي')}}</button></div>
+                <details><summary>{{t('Ajouter un commentaire (facultatif)','إضافة تعليق (اختياري)')}}</summary><textarea [(ngModel)]="a.comment" maxlength="600" rows="2" [attr.aria-label]="t('Commentaire','تعليق')" [placeholder]="t('Un avis constructif, sans nom ni donnée personnelle…','رأي بنّاء دون ذكر أسماء أو بيانات شخصية…')"></textarea><small class="counter">{{a.comment.length}} / 600</small></details>
+              </ng-container>
+            </article>
+            <div class="actions"><button type="button" class="secondary" (click)="goStep(1)">{{t('Précédent','السابق')}}</button><button type="button" class="primary" (click)="goStep(3)">{{t('Vie scolaire','الحياة المدرسية')}} <i class="bi bi-arrow-right"></i></button></div>
+          </section>
+          <section class="panel" *ngIf="step===3&&form as questionnaire">
+            <div class="panel-heading"><span class="section-icon"><i class="bi bi-building"></i></span><div><h2>{{t('Vie scolaire et services','الحياة المدرسية والخدمات')}}</h2><p>{{t('1 = très insatisfait, 10 = très satisfait','1 = غير راضٍ جداً، 10 = راضٍ جداً')}}</p></div></div>
+            <article class="rating-card" *ngFor="let service of questionnaire.services"><h3>{{t(service.labelFr,service.labelAr)}}</h3>
+              <ng-container *ngIf="serviceAnswers[service.code] as a">
+                <div class="rating-scale" role="group" [attr.aria-label]="t(service.labelFr,service.labelAr)"><button type="button" *ngFor="let n of scores" [class.selected]="a.score===n" [attr.aria-pressed]="a.score===n" (click)="a.score=n">{{n}}</button><button type="button" class="no-opinion" [class.selected]="a.score===null" (click)="a.score=null">{{t('Sans avis / non concerné','بدون رأي / غير معني')}}</button></div>
+                <details><summary>{{t('Ajouter un commentaire (facultatif)','إضافة تعليق (اختياري)')}}</summary><textarea [(ngModel)]="a.comment" maxlength="600" rows="2" [attr.aria-label]="t('Commentaire','تعليق')" [placeholder]="t('Un avis constructif, sans nom ni donnée personnelle…','رأي بنّاء دون ذكر أسماء أو بيانات شخصية…')"></textarea><small class="counter">{{a.comment.length}} / 600</small></details>
+              </ng-container>
+            </article>
+            <div class="actions"><button type="button" class="secondary" (click)="goStep(2)">{{t('Précédent','السابق')}}</button><button type="button" class="primary" (click)="goStep(4)">{{t('Vérifier mes réponses','مراجعة الإجابات')}} <i class="bi bi-arrow-right"></i></button></div>
+          </section>
+          <section class="panel" *ngIf="step===4&&form">
+            <div class="panel-heading"><span class="section-icon"><i class="bi bi-check2-all"></i></span><div><h2>{{t('Confirmer ma participation','تأكيد المشاركة')}}</h2><p>{{t('Votre réponse restera anonyme.','سيظل ردكم مجهول الهوية.')}}</p></div></div>
+            <div class="summary"><div><small>{{t('Participant','المشارك')}}</small><strong>{{respondent==='PARENT'?t('Parent','وليّ أمر'):t('Élève','تلميذ')}}</strong></div><div><small>{{t('Classe','القسم')}}</small><strong>{{selectedClass?.class_name}}</strong></div><div><small>{{t('Éléments renseignés','العناصر المجاب عنها')}}</small><strong>{{responseCount}}</strong></div></div>
+            <p *ngIf="!responseCount" class="alert error">{{t('Veuillez renseigner au moins une note ou un commentaire.','يرجى تقديم تقييم أو تعليق واحد على الأقل.')}}</p>
+            <label class="confirm"><input type="checkbox" [(ngModel)]="confirmed" [disabled]="busy"> <span>{{t('Je confirme mes réponses. Je comprends que je ne pourrai pas soumettre un second questionnaire pour cette campagne depuis ce navigateur.','أؤكد إجاباتي وأفهم أنه لا يمكنني إرسال استبيان ثانٍ لهذه الحملة من هذا المتصفح.')}}</span></label>
+            <div class="actions"><button class="secondary" type="button" [disabled]="busy" (click)="goStep(3)">{{t('Modifier','تعديل')}}</button><button class="primary" type="button" [disabled]="!confirmed||!responseCount||busy" (click)="submitSurvey()">{{busy?t('Envoi en cours…','جارٍ الإرسال…'):t('Envoyer définitivement','إرسال نهائي')}} <i class="bi bi-send-check"></i></button></div>
+          </section>
+        </ng-container>
+      </ng-container>
+      <ng-container *ngIf="mode==='vote'">
+        <section class="panel centered" *ngIf="voted"><div class="large-icon success"><i class="bi bi-check2-circle"></i></div><h2>{{t('Votre vote a été enregistré','تم تسجيل صوتكم')}}</h2><p>{{t('Merci. Vous avez voté pour cette campagne. Aucun nouveau vote ne sera possible, même depuis votre compte.','شكراً. لقد شاركتم في هذه الحملة، ولا يمكن التصويت مرة أخرى حتى من حسابكم.')}}</p><a class="primary" routerLink="/">{{t('Retour à l’accueil','العودة إلى الرئيسية')}}</a></section>
+        <section class="panel centered" *ngIf="!voted&&!status?.open"><div class="large-icon"><i class="bi bi-calendar-event"></i></div><h2>{{t('Le vote n’est pas ouvert','التصويت غير مفتوح')}}</h2><p>{{t('Les résultats seront affichés le','سيتم عرض النتائج يوم')}} {{dateLabel(status?.resultsAt)}}.</p><button class="primary" (click)="load()" type="button">{{t('Vérifier','تحقق')}}</button></section>
+        <section class="panel centered" *ngIf="!voted&&status?.open&&!voteDisclosureReady"><h2>{{t('Le vote sécurisé est indisponible','التصويت الآمن غير متاح')}}</h2><button class="secondary" type="button" (click)="load()">{{t('Actualiser','تحديث')}}</button></section>
+        <section class="panel" *ngIf="!voted&&status?.open&&voteDisclosureReady">
+          <div class="panel-heading"><span class="section-icon"><i class="bi bi-person-lock"></i></span><div><h2>{{t('Accès réservé aux enseignants','الدخول مخصص للأساتذة')}}</h2><p>{{t('Utilisez le code individuel transmis par la direction.','استخدم الرمز الشخصي الذي سلّمته لكم الإدارة.')}}</p></div></div>
+          <div class="privacy"><i class="bi bi-shield-lock"></i><div><strong>{{t('Vote confidentiel','تصويت سري بالنسبة للعموم')}}</strong><p>{{voteNotice}}</p></div></div>
+          <div class="privacy"><i class="bi bi-person-check"></i><div><strong>{{t('Vous avez déjà un compte enseignant ?','لديكم حساب أستاذ؟')}}</strong><p>{{t('Connectez-vous et choisissez « Vote de l’élève du trimestre » dans votre espace. Vous n’avez pas besoin de code.','سجّلوا الدخول واختاروا «التصويت للتلميذ المتميز» من فضائكم. لا حاجة إلى رمز.')}}</p><a class="secondary" routerLink="/my-space/excellence-vote">{{t('Voter depuis mon compte','التصويت من حسابي')}}</a></div></div>
+          <div class="form-grid">
+            <label>{{t('Nom','اللقب')}}<input type="text" [(ngModel)]="voteCredentials.lastName" (ngModelChange)="credentialChanged()" maxlength="150" [disabled]="busy" autocomplete="off"></label>
+            <label>{{t('Prénom','الاسم')}}<input type="text" [(ngModel)]="voteCredentials.firstName" (ngModelChange)="credentialChanged()" maxlength="150" [disabled]="busy" autocomplete="off"></label>
+            <label class="full">{{t('Code personnel de vote','رمز التصويت الشخصي')}}<input dir="ltr" type="password" [(ngModel)]="voteCredentials.code" (ngModelChange)="credentialChanged()" maxlength="24" autocomplete="off" [disabled]="busy" [placeholder]="t('Saisir le code à 24 caractères','أدخل الرمز المكوّن من 24 حرفاً')"></label>
+          </div>
+          <div class="separator"></div><h3>{{t('Rechercher un élève','البحث عن تلميذ')}}</h3><p class="muted">{{t('Saisissez au moins deux caractères du nom ou du prénom, tel qu’il apparaît dans la liste en arabe.','أدخل حرفين على الأقل من اللقب أو الاسم كما يظهر في القائمة بالعربية.')}}</p>
+          <form class="search-form" (ngSubmit)="search()"><input name="query" type="search" [(ngModel)]="query" (ngModelChange)="queryChanged()" maxlength="120" [disabled]="busy" [placeholder]="t('Nom ou prénom…','اللقب أو الاسم…')" [attr.aria-label]="t('Recherche d’élève','البحث عن تلميذ')"><button class="primary" type="submit" [disabled]="!canSearch"><i class="bi bi-search"></i> {{busy?t('Patientez…','انتظر…'):t('Rechercher','بحث')}}</button></form>
+          <p *ngIf="searched&&!candidates.length" class="muted">{{t('Aucun élève trouvé dans votre cycle. Essayez une autre orthographe.','لم يتم العثور على تلميذ في طوركم. جرّب كتابة أخرى.')}}</p>
+          <div class="candidate-list" *ngIf="candidates.length"><button *ngFor="let c of candidates" type="button" [class.chosen]="selected?.id===c.id" [disabled]="busy" (click)="choose(c)" [attr.aria-pressed]="selected?.id===c.id"><span class="avatar"><i class="bi bi-mortarboard"></i></span><span><strong dir="auto">{{c.last_name}} {{c.first_name}}</strong><small dir="auto">{{c.class_name}} <ng-container *ngIf="c.stream">· {{c.stream}}</ng-container></small></span><i [class]="selected?.id===c.id?'bi bi-check-circle-fill':'bi bi-circle'"></i></button></div>
+          <p class="muted" *ngIf="candidates.length===20">{{t('20 résultats maximum. Affinez votre recherche si nécessaire.','20 نتيجة كحد أقصى. يرجى تحديد البحث أكثر عند الحاجة.')}}</p>
+          <div class="vote-confirm" *ngIf="selected as choice"><h3>{{t('Votre choix','اختياركم')}} : <bdi>{{choice.last_name}} {{choice.first_name}}</bdi></h3><label class="confirm"><input type="checkbox" [(ngModel)]="voteConfirmed" [disabled]="busy"><span>{{t('J’ai compris que mon identité et mon choix peuvent être consultés par l’administration. Je confirme définitivement mon vote.','أقرّ بأنني فهمت أن الإدارة يمكنها الاطلاع على هويتي واختياري، وأؤكد تصويتي نهائياً.')}}</span></label><button class="primary" [disabled]="!voteConfirmed||busy" (click)="castVote()" type="button">{{busy?t('Envoi…','جارٍ الإرسال…'):t('Valider mon vote','تأكيد التصويت')}}</button></div>
+        </section>
+      </ng-container>
+      <ng-container *ngIf="mode==='results'">
+        <section class="panel centered result-wait" *ngIf="!status?.published">
+          <div class="large-icon gold"><i class="bi bi-trophy"></i></div><h2>{{t('Rendez-vous pour les résultats','موعد إعلان النتائج')}}</h2><div class="result-date"><i class="bi bi-calendar3"></i>{{dateLabel(status?.resultsAt || '2026-12-31T00:00:00+01:00')}}</div>
+          <p>{{t('Les lauréats seront dévoilés après validation de la direction, à partir de cette date (heure algérienne).','سيتم الإعلان عن المتميزين بعد مصادقة الإدارة، ابتداءً من هذا التاريخ (بتوقيت الجزائر).')}}</p><button class="secondary" type="button" (click)="load()"><i class="bi bi-arrow-clockwise"></i> {{t('Actualiser','تحديث')}}</button>
+        </section>
+        <ng-container *ngIf="status?.published">
+          <section class="panel result-group">
+            <div class="panel-heading"><span class="section-icon"><i class="bi bi-award"></i></span><div><h2>{{t('Enseignants distingués','الأساتذة المتميزون')}}</h2><p>{{t('Félicitations pour la qualité de votre enseignement.','تهانينا على جودة التعليم والتميز.')}}</p></div></div>
+            <app-excellence-podium *ngFor="let group of teacherPodiums" [winners]="group.winners" [cycleCode]="group.cycleCode" [lang]="lang"></app-excellence-podium>
+            <p *ngIf="!teacherPodiums.length" class="muted">{{t('Aucune distinction enseignant publiée.','لم يتم نشر تكريم للأساتذة.')}}</p>
+          </section>
+          <section class="panel result-group">
+            <div class="panel-heading"><span class="section-icon"><i class="bi bi-mortarboard"></i></span><div><h2>{{t('Élèves distingués','التلاميذ المتميزون')}}</h2><p>{{t('Bravo pour votre engagement et votre persévérance.','تهانينا على اجتهادكم ومثابرتكم.')}}</p></div></div>
+            <app-excellence-podium *ngFor="let group of studentPodiums" [winners]="group.winners" [cycleCode]="group.cycleCode" [lang]="lang"></app-excellence-podium>
+            <p *ngIf="!studentPodiums.length" class="muted">{{t('Aucune distinction élève publiée.','لم يتم نشر تكريم للتلاميذ.')}}</p>
+          </section>
+        </ng-container>
+      </ng-container>
+    </ng-container>
+  </main>
+  <footer><img src="assets/logo-site-sciences-lettres.png" alt=""><span>{{t('Groupe scolaire privé Sciences et Lettres','المجمع المدرسي الخاص علوم وآداب')}}</span><span>© 2026</span></footer>
+</div>

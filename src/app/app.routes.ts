@@ -6,6 +6,9 @@ import { dashboardAccessGuard } from './core/guards/dashboard-access.guard';
 import { privateRoutePermissionGuard } from './core/guards/private-route-permission.guard';
 
 export const routes: Routes = [
+  { path: 'enquete', loadComponent: () => import('./features/excellence/excellence-public.component').then(m => m.ExcellencePublicComponent), data: { mode: 'survey' } },
+  { path: 'vote-distinction', loadComponent: () => import('./features/excellence/excellence-public.component').then(m => m.ExcellencePublicComponent), data: { mode: 'vote' } },
+  { path: 'resultats-distinctions', loadComponent: () => import('./features/excellence/excellence-public.component').then(m => m.ExcellencePublicComponent), data: { mode: 'results' } },
   { path: 'devoir-informatique', loadComponent: () => import('./features/temporary-quiz/temporary-quiz.component').then(m => m.TemporaryQuizComponent) },
   { path: '', pathMatch: 'full', loadComponent: () => import('./features/website/public-website.component').then(m => m.PublicWebsiteComponent) },
   /*
@@ -67,6 +70,8 @@ export const routes: Routes = [
       ),
 
     children: [
+      { path: 'enquetes-distinctions', pathMatch: 'full', redirectTo: 'enquetes-distinctions/campagne' },
+      { path: 'enquetes-distinctions/:section', loadComponent: () => import('./features/excellence/excellence-admin.component').then(m => m.ExcellenceAdminComponent) },
       { path: 'pedagogy/online-quiz-results', loadComponent: () => import('./features/temporary-quiz/temporary-quiz-admin.component').then(m => m.TemporaryQuizAdminComponent) },
       { path: 'canteen', loadComponent: () => import('./features/canteen/canteen-admin.component').then(m => m.CanteenAdminComponent) },
       { path: 'pedagogy/lists/students', loadComponent: () => import('./features/pedagogy-lists/pedagogy-lists.component').then(m => m.PedagogyListsComponent) },
