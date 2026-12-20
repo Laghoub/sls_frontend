@@ -51,6 +51,7 @@ export interface EmployeeRequest {
 export interface Teacher { id:number; employeeId:number; employeeNumber:string; firstName:string; lastName:string; positionTitle:string; status:TeacherStatus; subjects:SubjectReference[]; }
 export interface TeacherRequest { employeeId:number; status:TeacherStatus; }
 export interface TeachingAssignment { id:number; schoolYearId:number; schoolYear:string; teacherId:number; teacherName:string; subjectId:number; subjectName:string; classGroupId:number; classGroupName:string; startDate:string; endDate:string|null; status:string; }
+export interface TeachingAssignmentDatesRequest { startDate:string; endDate:string|null; }
 export interface TeachingAssignmentRequest { schoolYearId:number; teacherId:number; subjectId:number; classGroupId:number; startDate:string; endDate:string|null; }
 export interface CompensationPlan { id:number; employeeId:number; schoolYearId:number|null; type:CompensationType; monthlySalary:number|null; hourlyRate:number|null; fixedPart:number|null; expectedMonthlyHours:number|null; effectiveFrom:string; effectiveUntil:string|null; status:string; }
 export interface CompensationPlanRequest { employeeId:number; schoolYearId:number|null; compensationType:CompensationType; monthlySalary:number|null; hourlyRate:number|null; fixedPart:number|null; expectedMonthlyHours:number|null; effectiveFrom:string; effectiveUntil:string|null; }

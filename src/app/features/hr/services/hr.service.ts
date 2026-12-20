@@ -5,7 +5,7 @@ import {
   AdminDocumentRequest, CompensationPlan, CompensationPlanRequest, ContractRequest, Employee, EmployeeProfile,
   EmployeeRequest, EmergencyContactRequest, EmploymentStatus, HistoryRequest, HrDashboard, JobPosition,
   JobPositionRequest, QualificationRequest, StaffNoteRequest, SubjectReference, SubjectRequest, Teacher,
-  TeacherRate, TeacherRateRequest, TeacherRequest, TeacherStatus, TeachingAssignment, TeachingAssignmentRequest
+  TeacherRate, TeacherRateRequest, TeacherRequest, TeacherStatus, TeachingAssignment, TeachingAssignmentRequest, TeachingAssignmentDatesRequest
 } from '../models/hr.model';
 
 @Injectable({ providedIn: 'root' })
@@ -50,6 +50,8 @@ export class HrService {
   createAssignment(request:TeachingAssignmentRequest){return this.http.post<TeachingAssignment>(`${this.root}/teaching-assignments`,request)}
   assignmentsByTeacher(teacherId:number){return this.http.get<TeachingAssignment[]>(`${this.root}/teaching-assignments/teacher/${teacherId}`)}
   assignmentsByClass(classId:number,schoolYearId:number){return this.http.get<TeachingAssignment[]>(`${this.root}/teaching-assignments/class/${classId}`,{params:new HttpParams().set('schoolYearId',schoolYearId)})}
+  updateAssignmentDates(id:number,request:TeachingAssignmentDatesRequest){return this.http.patch<TeachingAssignment>(`${this.root}/teaching-assignments/${id}/dates`,request)}
+  deleteAssignment(id:number){return this.http.delete<void>(`${this.root}/teaching-assignments/${id}`)}
   endAssignment(id:number,date:string){return this.http.patch<TeachingAssignment>(`${this.root}/teaching-assignments/${id}/end`,{},{params:new HttpParams().set('date',date)})}
 
   plans(employeeId:number){return this.http.get<CompensationPlan[]>(`${this.root}/compensation/plans/employee/${employeeId}`)}
