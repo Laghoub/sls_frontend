@@ -1,0 +1,53 @@
+<dialog #editorDialog class="editor" aria-labelledby="student-editor-title" (cancel)="cancel($event)">
+  <form #editorForm="ngForm" (ngSubmit)="save()">
+    <header class="editor-header">
+      <div>
+        <p>Identité et scolarité</p>
+        <h2 id="student-editor-title">Modifier l’élève</h2>
+        <span *ngIf="student" dir="auto">{{studentName}} · {{student.studentNumber}}</span>
+      </div>
+      <button type="button" class="close" aria-label="Fermer" (click)="dismiss()" [disabled]="saving"><i class="bi bi-x-lg"></i></button>
+    </header>
+    <div class="editor-body">
+      <div class="notice" role="status" *ngIf="loading">Chargement du dossier élève…</div>
+      <div class="notice error" *ngIf="error" role="alert">{{error}}
+        <button type="button" class="btn secondary" (click)="load()" *ngIf="!student&&!loading">Réessayer</button>
+      </div>
+      <ng-container *ngIf="student && student.status!=='MERGED_PEDAGOGICAL'">
+        <ng-container *ngIf="form as f;else restrictedIdentity">
+          <h3><i class="bi bi-person-vcard"></i> Informations personnelles</h3>
+          <div class="form-grid">
+            <label>Nom *<input name="lastName" [(ngModel)]="f.lastName" dir="auto" maxlength="100" required [disabled]="saving"></label>
+            <label>Prénom *<input name="firstName" [(ngModel)]="f.firstName" dir="auto" maxlength="100" required [disabled]="saving"></label>
+            <label>Date de naissance<input type="date" name="birthDate" [(ngModel)]="f.birthDate" [disabled]="saving"></label>
+            <label>Lieu de naissance<input name="birthPlace" [(ngModel)]="f.birthPlace" dir="auto" maxlength="150" [disabled]="saving"></label>
+            <label>Sexe<select name="sex" [(ngModel)]="f.sex" [disabled]="saving">
+              <option *ngIf="f.sex && f.sex!=='M'&&f.sex!=='F'" [ngValue]="f.sex">{{f.sex}}</option>
+              <option *ngFor="let s of sexOptions" [value]="s.value">{{s.label}}</option>
+            </select></label>
+            <label>Nationalité<input name="nationality" [(ngModel)]="f.nationality" dir="auto" maxlength="80" [disabled]="saving"></label>
+            <label class="full">Adresse<input name="address" [(ngModel)]="f.address" dir="auto" maxlength="300" [disabled]="saving"></label>
+            <label>Téléphone<input type="tel" name="phone" [(ngModel)]="f.phone" maxlength="30" [disabled]="saving"></label>
+            <label>Téléphone secondaire<input type="tel" name="secondaryPhone" [(ngModel)]="f.secondaryPhone" maxlength="30" [disabled]="saving"></label>
+            <label class="full">E-mail<input type="email" name="email" [(ngModel)]="f.email" maxlength="150" email [disabled]="saving"></label>
+          </div>
+          <p class="hint">La date de naissance doit rester cohérente avec l’identité officielle importée depuis la numérisation.</p>
+        </ng-container>
+        <ng-template #restrictedIdentity><p class="notice">Vos droits permettent de modifier la scolarité uniquement. L’identité de l’élève est conservée.</p></ng-template>
+        <h3><i class="bi bi-mortarboard"></i> Informations scolaires</h3>
+        <div class="form-grid">
+          <label class="full">Matricule de l’application<input [value]="student.studentNumber" readonly></label>
+          <label>Date d’admission initiale<input type="date" name="admissionDate" [(ngModel)]="admissionDate" [disabled]="saving"></label>
+          <label>Statut<select name="status" [(ngModel)]="status" required [disabled]="saving">
+            <option *ngFor="let s of statusOptions" [value]="s">{{s==='ACTIVE'?'Actif':s==='INACTIVE'?'Inactif':s==='ARCHIVED'?'Archivé':s}}</option>
+          </select></label>
+        </div>
+        <div class="preserve"><i class="bi bi-shield-check"></i><span>Les matricules, inscriptions, notes, relations parents et opérations financières restent associés au même dossier.</span></div>
+      </ng-container>
+    </div>
+    <footer class="editor-footer">
+      <button type="button" class="btn secondary" (click)="dismiss()" [disabled]="saving">Annuler</button>
+      <button type="submit" class="btn primary" [disabled]="!canSave || editorForm.invalid===true"><i class="bi bi-check2"></i> {{saving?'Enregistrement…':'Enregistrer les modifications'}}</button>
+    </footer>
+  </form>
+</dialog>

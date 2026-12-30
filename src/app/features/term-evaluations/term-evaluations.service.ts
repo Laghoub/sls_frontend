@@ -1,6 +1,16 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { API_CONFIG } from '../../core/api.config';
+export type TermReportLanguage = 'fr' | 'ar';
+export interface ParentTermReportAvailability {
+ campaign_id:number;
+ title:string;
+ trimester:number;
+ estimated_publication_at:string|null;
+ report_id:number|null;
+ published_at:string|null;
+ status:'AVAILABLE'|'NOT_AVAILABLE';
+}
 export interface Campaign { id:number; title:string; trimester:number; status:string; opens_at:string; closes_at:string; }
 export interface PublicationClass {class_group_id:number;class_name:string;student_count:number;assignment_count:number;publication_count:number;expected_count:number;approved_count:number;approval_percent:number;publication_status:'NOT_PUBLISHED'|'PUBLISHED'|'PARTIALLY_PUBLISHED';can_publish:boolean;}
 @Injectable({providedIn:'root'})
@@ -25,8 +35,8 @@ export class TermEvaluationsService {
  publicationClasses(campaignId:number){return this.http.get<PublicationClass[]>(`${this.base}/publications/campaigns/${campaignId}/classes`);}
  publishClass(campaignId:number,classId:number){return this.http.post<{publishedCount:number;status:string}>(`${this.base}/publications/campaigns/${campaignId}/classes/${classId}`,{});}
  parentReports(studentId:number){return this.http.get<Record<string,unknown>[]>(`${this.base}/parent/students/${studentId}/reports`);}
- parentAvailability(studentId:number){return this.http.get<Record<string,any>[]>(`${this.base}/parent/students/${studentId}/availability`);}
- parentReportPdf(id:number){return this.http.get(`${this.base}/parent/reports/${id}/pdf`,{responseType:'blob'});}
+ parentAvailability(studentId:number){return this.http.get<ParentTermReportAvailability[]>(`${this.base}/parent/students/${studentId}/availability`);}
+ parentReportPdf(id:number,lang:TermReportLanguage='fr'){return this.http.get(`${this.base}/parent/reports/${id}/pdf`,{params:{lang},responseType:'blob'});}
  statsPdf(campaignId:number,filters:Record<string,string>){return this.http.get(`${this.base}/admin/campaigns/${campaignId}/statistics/pdf`,{params:filters,responseType:'blob'});}
  stats(campaignId:number,endpoint:'summary'|'teachers'|'assignments'|'students',filters:Record<string,string>={}){return this.http.get<any>(`${this.base}/admin/campaigns/${campaignId}/statistics/${endpoint}`,{params:filters});}
 }

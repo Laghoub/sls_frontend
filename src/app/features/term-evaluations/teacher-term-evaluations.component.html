@@ -6,8 +6,8 @@
   <label>Classe et matière<select class="form-select" [(ngModel)]="assignmentId" (ngModelChange)="loadStudents()"><option [ngValue]="0">Sélectionner une affectation</option><option *ngFor="let a of assignments" [ngValue]="a.assignmentId">{{a.classGroupName}} — {{a.subjectName}}</option></select></label>
  </div>
  <div class="workspace" *ngIf="campaignId && assignmentId">
-  <aside><h2>Élèves ({{students.length}})</h2><p *ngIf="loading">Chargement…</p><button type="button" *ngFor="let s of students" class="student" [class.active]="selected?.student_id===s.student_id" (click)="choose(s)"><span>{{s.last_name}} {{s.first_name}}</span><small>{{s.evaluation_status || 'Non commencé'}}</small></button><p *ngIf="!loading && !students.length">Aucun élève disponible.</p></aside>
-  <main *ngIf="selected"><p *ngIf="loading">Chargement du brouillon enregistré…</p><h2>{{selected.last_name}} {{selected.first_name}}</h2><p>Statut : <strong>{{selected.evaluation_status || 'Non commencé'}}</strong></p>
+  <aside><h2>Élèves ({{students.length}})</h2><p *ngIf="loading">Chargement…</p><button type="button" *ngFor="let s of students" class="student" [class.active]="selected?.student_id===s.student_id" (click)="choose(s)"><span dir="auto">{{s.last_name}} {{s.first_name}}</span><small>{{s.evaluation_status || 'Non commencé'}}</small></button><p *ngIf="!loading && !students.length">Aucun élève disponible.</p></aside>
+  <main *ngIf="selected"><p *ngIf="loading">Chargement du brouillon enregistré…</p><h2 dir="auto">{{selected.last_name}} {{selected.first_name}}</h2><p>Statut : <strong>{{selected.evaluation_status || 'Non commencé'}}</strong></p>
    <div class="section" *ngFor="let sec of sections"><h3>{{sec.id}}. {{sec.label}} <small dir="rtl">{{sec.ar}}</small></h3>
     <div class="criterion" *ngFor="let c of criteriaFor(sec.id)"><label>{{c.label_fr}} <span dir="rtl">{{c.label_ar}}</span></label>
      <select *ngIf="c.options?.length" class="form-select" [disabled]="!canEdit()" [(ngModel)]="answers[c.id].optionId"><option [ngValue]="null">Choisir…</option><option *ngFor="let o of c.options" [ngValue]="o.id">{{o.label_fr}} — {{o.label_ar}}</option></select>

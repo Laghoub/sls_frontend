@@ -1,3 +1,5 @@
+import { StudentEditorComponent } from '../../shared/student-editor/student-editor.component';
+import { Student } from '../../models/student.model';
 import { PaginatedTableDirective } from '../../../../shared/directives/paginated-table.directive';
 import { CommonModule } from '@angular/common';
 import {
@@ -37,7 +39,7 @@ import {
 
   standalone: true,
 
-  imports: [PaginatedTableDirective, 
+  imports: [StudentEditorComponent, PaginatedTableDirective, 
     CommonModule,
     FormsModule,
     RouterLink
@@ -591,80 +593,20 @@ export class StudentListComponent {
   // OUVERTURE MODIFICATION
   // =========================================================
 
-  openEdit(
-    student: StudentView
-  ): void {
-
+  openEdit(student: StudentView): void {
+    if (!this.auth.hasPermission('ELEVE_MODIFIER') || student.status === 'MERGED_PEDAGOGICAL') return;
     this.error.set('');
     this.success.set('');
-
-    this.editing.set(
-      student
-    );
-
-
-    /*
-     * Le matricule n'est volontairement
-     * jamais placé dans le formulaire.
-     *
-     * Il est généré automatiquement
-     * par le backend.
-     */
-
-    this.form = {
-
-      lastName:
-        student.person?.lastName
-        ?? '',
-
-      firstName:
-        student.person?.firstName
-        ?? '',
-
-      birthDate:
-        student.person?.birthDate
-        ?? '',
-
-      birthPlace:
-        student.person?.birthPlace
-        ?? '',
-
-      nationality:
-        student.person?.nationality
-        ?? '',
-
-      sex:
-        student.person?.sex
-        ?? '',
-
-      address:
-        student.person?.address
-        ?? '',
-
-      phone:
-        student.person?.phone
-        ?? '',
-
-      secondaryPhone:
-        student.person?.secondaryPhone
-        ?? '',
-
-      email:
-        student.person?.email
-        ?? '',
-
-      initialAdmissionDate:
-        student.initialAdmissionDate
-        ?? '',
-
-      status:
-        student.status
-    };
-
-
-    this.modal.set(true);
+    this.editing.set(student);
   }
 
+  closeEditor(): void { this.editing.set(null); }
+
+  studentUpdated(student: Student): void {
+    this.editing.set(null);
+    this.success.set('Élève '+student.studentNumber+' modifié avec succès.');
+    this.load();
+  }
 
   // =========================================================
   // FERMETURE MODALE
@@ -715,28 +657,6 @@ export class StudentListComponent {
       return;
     }
 
-
-    const current =
-      this.editing();
-
-
-    // ---------------------------------------------------------
-    // MODIFICATION
-    // ---------------------------------------------------------
-
-    if (current) {
-
-      this.updateStudent(
-        current
-      );
-
-      return;
-    }
-
-
-    // ---------------------------------------------------------
-    // CRÉATION
-    // ---------------------------------------------------------
 
     this.createStudent();
   }
@@ -877,74 +797,6 @@ export class StudentListComponent {
             this.extractErrorMessage(
               error,
               'Erreur pendant la création de l’élève.'
-            )
-          );
-        }
-
-      });
-  }
-
-
-  // =========================================================
-  // MODIFICATION
-  // =========================================================
-
-  private updateStudent(
-    student: StudentView
-  ): void {
-
-    this.saving.set(true);
-
-
-    this.studentService
-      .update(
-        student.id,
-        {
-
-          /*
-           * Le matricule n'est pas envoyé.
-           */
-
-          initialAdmissionDate:
-            this.form.initialAdmissionDate
-            || null,
-
-          status:
-            this.form.status
-
-        }
-      )
-      .subscribe({
-
-        next: () => {
-
-          this.saving.set(false);
-
-          this.modal.set(false);
-
-          this.editing.set(null);
-
-          this.success.set(
-            'Élève modifié avec succès.'
-          );
-
-
-          /*
-           * On reste sur la page courante.
-           */
-
-          this.load();
-        },
-
-
-        error: error => {
-
-          this.saving.set(false);
-
-          this.error.set(
-            this.extractErrorMessage(
-              error,
-              'Erreur pendant la modification de l’élève.'
             )
           );
         }

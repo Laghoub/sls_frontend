@@ -6,6 +6,7 @@ import { dashboardAccessGuard } from './core/guards/dashboard-access.guard';
 import { privateRoutePermissionGuard } from './core/guards/private-route-permission.guard';
 
 export const routes: Routes = [
+  { path: 'activation-parent', loadComponent: () => import('./features/auth/parent-activation/parent-activation.component').then(m => m.ParentActivationComponent) },
   { path: 'enquete', loadComponent: () => import('./features/excellence/excellence-public.component').then(m => m.ExcellencePublicComponent), data: { mode: 'survey' } },
   { path: 'vote-distinction', loadComponent: () => import('./features/excellence/excellence-public.component').then(m => m.ExcellencePublicComponent), data: { mode: 'vote' } },
   { path: 'resultats-distinctions', loadComponent: () => import('./features/excellence/excellence-public.component').then(m => m.ExcellencePublicComponent), data: { mode: 'results' } },
@@ -70,6 +71,9 @@ export const routes: Routes = [
       ),
 
     children: [
+      { path: 'numerisation', pathMatch: 'full', redirectTo: 'numerisation/importations' },
+      { path: 'numerisation/notes', loadComponent: () => import('./features/digitization/official-grades-admin.component').then(m => m.OfficialGradesAdminComponent) },
+      { path: 'numerisation/:section', loadComponent: () => import('./features/digitization/digitization-admin.component').then(m => m.DigitizationAdminComponent) },
       { path: 'enquetes-distinctions', pathMatch: 'full', redirectTo: 'enquetes-distinctions/campagne' },
       { path: 'enquetes-distinctions/:section', loadComponent: () => import('./features/excellence/excellence-admin.component').then(m => m.ExcellenceAdminComponent) },
       { path: 'pedagogy/online-quiz-results', loadComponent: () => import('./features/temporary-quiz/temporary-quiz-admin.component').then(m => m.TemporaryQuizAdminComponent) },

@@ -1,1 +1,56 @@
-<div class="activation"><div class="box"><img src="assets/logo.png" alt="Logo"><div *ngIf="loading()">Vérification du lien...</div><div *ngIf="!loading() && !success()"><h1>Activer mon compte</h1><p *ngIf="status() as s">Bonjour <b>{{s.firstName}} {{s.lastName}}</b>. Votre identifiant de connexion est :</p><div class="mat" *ngIf="status() as s">{{s.matricule}}</div><label>Nouveau mot de passe</label><input type="password" [(ngModel)]="password" placeholder="8 caractères minimum"><label>Confirmer le mot de passe</label><input type="password" [(ngModel)]="confirm"><div class="err" *ngIf="error()">{{error()}}</div><button (click)="submit()" [disabled]="!status()">Activer mon compte</button></div><div *ngIf="success()"><h1>Compte activé ✓</h1><p>Votre mot de passe a été créé. Connectez-vous avec votre matricule.</p><button (click)="login()">Se connecter</button></div><div class="err" *ngIf="!loading() && !status() && error()">{{error()}}</div></div></div>
+<main class="activation" [attr.dir]="rtl?'rtl':'ltr'" [attr.lang]="lang">
+  <div class="box">
+    <div class="top">
+      <a routerLink="/" class="home" [attr.aria-label]="t('Accueil','الرئيسية')"><i class="bi bi-house"></i></a>
+      <div class="lang" aria-label="Langue"><button type="button" [class.active]="lang==='fr'" [attr.aria-pressed]="lang==='fr'" (click)="setLang('fr')">FR</button><button type="button" [class.active]="lang==='ar'" [attr.aria-pressed]="lang==='ar'" (click)="setLang('ar')">العربية</button></div>
+    </div>
+    <img src="assets/logo-site-sciences-lettres.png" [alt]="t('Sciences et Lettres','علوم وآداب')">
+    <p class="school">{{t('Groupe scolaire Sciences et Lettres','المجمع المدرسي الخاص علوم وآداب')}}</p>
+    <ng-container *ngIf="checking();else checked">
+      <h1>{{t('Vérification du lien','التحقق من الرابط')}}</h1><p class="center" role="status">{{t('Veuillez patienter…','يرجى الانتظار…')}}</p>
+    </ng-container>
+    <ng-template #checked>
+      <ng-container *ngIf="success();else pending">
+        <div class="activated"><i class="bi bi-check-circle"></i></div>
+        <h1>{{t('Compte activé','تم تفعيل الحساب')}}</h1>
+        <p class="center">{{t('Votre mot de passe a été créé. Vous pouvez maintenant vous connecter.','تم إنشاء كلمة المرور. يمكنكم الآن تسجيل الدخول.')}}</p>
+        <div class="identifier" *ngIf="status() as s"><small>{{t('Votre identifiant de connexion','اسم المستخدم')}}</small><strong dir="ltr">{{s.matricule}}</strong></div>
+        <a class="primary" routerLink="/login">{{t('Se connecter','تسجيل الدخول')}} <i class="bi bi-box-arrow-in-right"></i></a>
+      </ng-container>
+      <ng-template #pending>
+        <ng-container *ngIf="status() as s;else invalidLink">
+          <h1>{{t('Définir mon mot de passe','تعيين كلمة المرور')}}</h1>
+          <p class="center">{{t('Bonjour','مرحبًا')}} <strong dir="auto">{{s.firstName}} {{s.lastName}}</strong></p>
+          <div class="child" *ngIf="s.childLastNameAr || s.childFirstNameAr">
+            <small>{{t('Enfant associé','التلميذ المرتبط بالحساب')}}</small>
+            <strong dir="rtl" lang="ar">{{s.childLastNameAr}} {{s.childFirstNameAr}}</strong>
+            <span *ngIf="s.childBirthDate">{{t('Date de naissance :','تاريخ الميلاد:')}} <b dir="ltr">{{s.childBirthDate | date:'dd/MM/yyyy':'UTC'}}</b></span>
+          </div>
+          <div class="identifier"><small>{{t('Votre identifiant de connexion','اسم المستخدم الخاص بكم')}}</small><strong dir="ltr">{{s.matricule}}</strong><span>{{t('Conservez cet identifiant pour vos prochaines connexions.','احتفظوا باسم المستخدم للدخول لاحقًا.')}}</span></div>
+          <form #passwordForm="ngForm" (ngSubmit)="submit()">
+            <label for="activation-password">{{t('Nouveau mot de passe','كلمة المرور الجديدة')}}</label>
+            <div class="password-field">
+              <input id="activation-password" name="password" [type]="showPassword?'text':'password'" [(ngModel)]="password" autocomplete="new-password" minlength="8" required [disabled]="saving()" dir="ltr">
+              <button type="button" class="view-password" [attr.aria-label]="showPassword?t('Masquer le mot de passe','إخفاء كلمة المرور'):t('Afficher le mot de passe','إظهار كلمة المرور')" (click)="showPassword=!showPassword" [disabled]="saving()"><i [class]="showPassword?'bi bi-eye-slash':'bi bi-eye'"></i></button>
+            </div>
+            <small class="hint">{{t('8 caractères minimum.','8 أحرف على الأقل.')}}</small>
+            <label for="activation-confirm">{{t('Confirmer le mot de passe','تأكيد كلمة المرور')}}</label>
+            <input id="activation-confirm" name="confirm" [type]="showPassword?'text':'password'" [(ngModel)]="confirm" autocomplete="new-password" required [disabled]="saving()" dir="ltr">
+            <small class="hint" *ngIf="confirm && password!==confirm" role="status">{{t('Les deux mots de passe doivent correspondre.','يجب أن تتطابق كلمتا المرور.')}}</small>
+            <div class="err" *ngIf="error()" role="alert">{{errorText}}</div>
+            <button type="submit" class="primary" [disabled]="saving()||passwordForm.invalid===true||password!==confirm">
+              {{saving()?t('Activation…','جارٍ التفعيل…'):t('Activer mon compte','تفعيل حسابي')}}
+            </button>
+          </form>
+        </ng-container>
+        <ng-template #invalidLink>
+          <h1>{{t('Lien d’activation indisponible','رابط التفعيل غير متاح')}}</h1>
+          <p class="err" role="alert">{{errorText}}</p>
+          <a class="primary" routerLink="/activation-parent">{{t('Demander un lien pour mon compte parent','طلب رابط تفعيل حساب الولي')}}</a>
+          <p class="center hint">{{t('Pour un compte enseignant ou employé, contactez l’administration.','لحساب الأستاذ أو الموظف، يُرجى التواصل مع الإدارة.')}}</p>
+          <a class="login-link" routerLink="/login">{{t('Retour à la connexion','العودة إلى تسجيل الدخول')}}</a>
+        </ng-template>
+      </ng-template>
+    </ng-template>
+  </div>
+</main>

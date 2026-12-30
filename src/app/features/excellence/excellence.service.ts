@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
+import { SurveyAnalysis, SurveyAnalysisFilters, SurveyCommentPage, SurveyFilterOptions } from './excellence-survey.models';
 import { API_CONFIG } from '../../core/api.config';
 import { Campaign, CampaignConfig, PublicStatus, SchoolClass, Question, SurveyForm, SurveyPayload,
  Candidate, Page, VoteCredentials, VoteTeacher, Voter, IssuedCode, SatisfactionStatistics,
@@ -52,7 +53,18 @@ export class ExcellenceService {
   codes(id:number,requests:{teacherId:number;cycleCode:CycleCode;replaceExisting:boolean}[]){ return this.http.post<IssuedCode[]>(this.admin+'/'+id+'/codes',requests); }
   revoke(id:number,teacherId:number){ return this.http.post<void>(this.admin+'/'+id+'/voters/'+teacherId+'/revoke',{}); }
   statistics(id:number,cycleCode:string,classId:number|null){ return this.http.get<SatisfactionStatistics>(this.admin+'/'+id+'/statistics',{params:this.params({cycleCode,classId})}); }
-  comments(id:number,cycleCode:string,classId:number|null,page:number,size:number){ return this.http.get<Page<Comment>>(this.admin+'/'+id+'/comments',{params:this.params({cycleCode,classId,page,size})}); }
+  comments(id:number,cycleCode:string,classId:number|null,page:number,size:number,filters?:Pick<SurveyAnalysisFilters,'teacherId'|'subjectId'|'category'> & {search?:string}){
+    return this.http.get<SurveyCommentPage>(this.admin+'/'+id+'/comments',{params:this.params({cycleCode,classId,page,size,...filters})});
+  }
+  surveyFilters(id:number){ return this.http.get<SurveyFilterOptions>(this.admin+'/'+id+'/survey-analysis/filters'); }
+  surveyAnalysis(id:number,filters:SurveyAnalysisFilters){ return this.http.get<SurveyAnalysis>(this.admin+'/'+id+'/survey-analysis',{params:this.params({...filters})}); }
+  surveyAnalysisPdf(id:number,filters:SurveyAnalysisFilters){
+    return this.http.get(this.admin+'/'+id+'/survey-analysis/pdf',{params:this.params({...filters}),responseType:'blob'});
+  }
+  surveyCommentsPdf(id:number,filters:Omit<SurveyAnalysisFilters,'respondent'> & {search?:string}){
+    const {cycleCode,classId,teacherId,subjectId,category,search}=filters;
+    return this.http.get(this.admin+'/'+id+'/comments/pdf',{params:this.params({cycleCode,classId,teacherId,subjectId,category,search}),responseType:'blob'});
+  }
   teacherRanking(id:number){ return this.http.get<TeacherRank[]>(this.admin+'/'+id+'/teacher-ranking'); }
   voteResults(id:number){ return this.http.get<VoteResults>(this.admin+'/'+id+'/vote-results'); }
   winners(id:number){ return this.http.get<Winner[]>(this.admin+'/'+id+'/winners'); }

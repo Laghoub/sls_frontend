@@ -1,0 +1,296 @@
+<div class="digitization">
+  <header class="page-header">
+    <div>
+      <h1>Numérisation et bulletins</h1>
+      <p>Associez les identités officielles aux dossiers scolaires de l’établissement.</p>
+    </div>
+    <div class="header-mark" aria-hidden="true"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+  </header>
+
+  <div class="year-row panel">
+    <label class="year-field">Année scolaire
+      <select [ngModel]="yearId" (ngModelChange)="changeYear($event)" [disabled]="loading || busy || !years.length">
+        <option [ngValue]="null" disabled>Choisir une année</option>
+        <option *ngFor="let y of years" [ngValue]="y.id">{{y.label}}{{y.currentYear ? ' · Année en cours' : ''}}</option>
+      </select>
+    </label>
+    <div class="year-actions">
+      <button type="button" class="btn secondary" (click)="refresh()" [disabled]="busy || loading"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
+    </div>
+  </div>
+
+  <div class="kpis" *ngIf="yearId !== null && ready">
+    <article><span>Classes associées</span><i class="bi bi-diagram-3"></i><strong>{{mappedClasses}}<small> / {{groups.length}}</small></strong></article>
+    <article><span>Élèves importés</span><i class="bi bi-people"></i><strong>{{totalStudents}}</strong></article>
+    <article><span>Matricules officiels</span><i class="bi bi-person-vcard"></i><strong>{{totalIdentifiers}}<small> / {{totalStudents}}</small></strong></article>
+    <article><span>Liens cohérents</span><i class="bi bi-link-45deg"></i><strong>{{totalValid}}<small> / {{totalStudents}}</small></strong>
+      <div class="track" role="progressbar" [attr.aria-valuenow]="progress" aria-valuemin="0" aria-valuemax="100" aria-label="Associations cohérentes"><div [style.width.%]="progress"></div></div>
+    </article>
+  </div>
+
+  <nav class="tabs" aria-label="Numérisation et bulletins">
+    <a *ngFor="let t of tabs" [routerLink]="['/numerisation', t.key]" [class.active]="tab === t.key"
+       [attr.aria-current]="tab === t.key ? 'page' : null"><i [class]="t.icon"></i>{{t.label}}</a>
+    <a routerLink="/numerisation/notes"><i class="bi bi-journal-check"></i>Notes officielles</a>
+  </nav>
+
+  <p class="message error" role="alert" *ngIf="error"><i class="bi bi-exclamation-circle"></i>{{error}}</p>
+  <p class="message success" role="status" *ngIf="success"><i class="bi bi-check-circle"></i>{{success}}</p>
+  <div class="loading" role="status" *ngIf="loading"><span></span>Chargement…</div>
+  <div class="loading" role="status" *ngIf="busy && !loading"><span></span>Traitement en cours…</div>
+  <div class="panel empty" *ngIf="!loading && !years.length && !error">Aucune année scolaire disponible.</div>
+  <p class="message warning" *ngIf="!loading && !ready && yearId !== null"><i class="bi bi-info-circle"></i>Actualisez les données pour reprendre les opérations.</p>
+
+  <ng-container *ngIf="!loading && yearId !== null && ready">
+    <app-bulletin-admin *ngIf="tab === 'bulletins'" [year]="yearId!" [groups]="groups" [internalClasses]="internalClasses"></app-bulletin-admin>
+    <app-regularization *ngIf="tab === 'regularisation'" [year]="yearId!" [groups]="groups"></app-regularization>
+    <!-- Importation -->
+    <section class="panel" *ngIf="tab === 'importations'">
+      <div class="section-head">
+        <div><h2>Importer des identités officielles</h2><p>Liste TXT avec ou sans matricule, ou classeur Excel officiel. Les élèves sont activés pédagogiquement dès l’association de leur classe.</p></div>
+        <span class="badge info"><i class="bi bi-shield-check"></i> Sans modification des notes</span>
+      </div>
+      <div class="import-layout">
+        <div class="upload-area">
+          <div class="upload-icon"><i class="bi bi-cloud-arrow-up"></i></div>
+          <strong>Sélectionner un fichier</strong>
+          <p>TXT, TSV ou XLSX · 8 Mo maximum</p>
+          <input type="file" id="digitization-file" class="visually-hidden" accept=".txt,.tsv,.xlsx" (change)="chooseFile($event)" [disabled]="disabled" aria-label="Choisir le fichier officiel">
+          <label for="digitization-file" class="btn secondary file-label" [class.disabled-label]="disabled"><i class="bi bi-folder2-open"></i> Parcourir</label>
+        </div>
+        <div class="format-card">
+          <h3><i class="bi bi-list-check"></i> Format de la liste TXT</h3>
+          <div class="format-cols" aria-label="Colonnes attendues"><span>Matricule</span><span>Nom</span><span>Prénom</span><span>Classe</span><span>Filière</span></div>
+          <p>Colonnes séparées par des tabulations. Le format à quatre colonnes sans matricule et les en-têtes arabes restent acceptés. Les matricules sont conservés en texte, y compris les zéros initiaux.</p>
+          <p>Les fichiers XLSX sont dédupliqués par matricule entre les feuilles.</p>
+        </div>
+      </div>
+      <div *ngIf="file as f" class="picked-file">
+        <i class="bi bi-file-earmark-text"></i>
+        <div><strong>{{f.name}}</strong><small>{{fileSize(f.size)}}</small></div>
+        <button type="button" class="btn small secondary" (click)="clearFile()" [disabled]="busy"><i class="bi bi-x-lg"></i> Retirer</button>
+        <button type="button" class="btn primary" (click)="analyzeFile()" [disabled]="disabled"><i class="bi bi-search"></i> Analyser</button>
+      </div>
+
+      <ng-container *ngIf="preview as p">
+        <div class="preview">
+          <div class="section-head"><div><h3>Prévisualisation du fichier</h3><p>Vérifiez les données avant de les importer.</p></div><span class="badge good">Fichier reconnu · {{p.type}}</span></div>
+          <div class="preview-metrics">
+            <div><small>Classes</small><strong>{{p.classes.length}}</strong></div>
+            <div><small>Élèves</small><strong>{{p.studentCount}}</strong></div>
+            <div><small>Matricules officiels</small><strong>{{p.officialIdentifierCount}}</strong></div>
+            <div><small>Sans matricule</small><strong>{{p.missingOfficialIdentifierCount}}</strong></div>
+            <div><small>Références matières</small><strong>{{p.subjectReferences}}</strong></div>
+          </div>
+          <p *ngFor="let warning of p.warnings" class="message notice"><i class="bi bi-info-circle"></i>{{warning}}</p>
+          <div class="table-wrap">
+            <table><thead><tr><th>Classe officielle</th><th>Filière</th><th>Code classe</th><th>Élèves</th><th>Matricules</th></tr></thead>
+              <tbody><tr *ngFor="let g of shownPreview"><td dir="auto" class="arabic">{{g.label}}</td><td dir="auto">{{g.stream || '—'}}</td><td class="mono">{{g.officialCode || '—'}}</td><td>{{g.students}}</td><td>{{g.officialIdentifiers}} / {{g.students}}</td></tr></tbody>
+            </table>
+          </div>
+          <ng-container *ngTemplateOutlet="pager; context:{total:p.classes.length,page:previewPage,kind:'preview'}"></ng-container>
+          <div class="actions">
+            <button type="button" class="btn primary" (click)="importFile()" [disabled]="!canImport"><i class="bi bi-check2-circle"></i> Importer les identités</button>
+          </div>
+        </div>
+      </ng-container>
+      <ng-container *ngIf="importResult as result">
+        <div class="import-receipt">
+          <i class="bi bi-check-circle-fill"></i>
+          <div>
+            <strong>{{result.duplicate ? 'Fichier déjà importé' : 'Importation enregistrée'}}</strong>
+            <p>{{result.import.file_name}} · {{result.import.student_count}} élèves · {{result.import.class_count}} classes</p>
+            <p *ngIf="result.duplicate">Compteurs de l’importation initiale :</p>
+            <div class="receipt-chips"><span>{{result.import.new_count}} nouvelles lignes</span><span>{{result.import.enriched_count}} enrichies</span></div>
+            <p *ngFor="let warning of result.warnings || []">{{warning}}</p>
+            <a class="btn secondary small" routerLink="/numerisation/classes">Associer les classes <i class="bi bi-arrow-right"></i></a>
+          </div>
+        </div>
+      </ng-container>
+    </section>
+
+    <!-- Classes -->
+    <section class="panel" *ngIf="tab === 'classes'">
+      <div class="section-head"><div><h2>Association des classes</h2><p>Reliez chaque groupe officiel à la classe correspondante de l’application.</p></div>
+        <span class="badge info">{{mappedClasses}} / {{groups.length}} associées</span></div>
+      <div class="filters">
+        <label>Rechercher une classe<input type="search" [(ngModel)]="classSearch" (ngModelChange)="classPage=0" [disabled]="busy" placeholder="Nom, filière ou code"></label>
+        <label>État de l’association<select [(ngModel)]="classFilter" (ngModelChange)="classPage=0" [disabled]="busy"><option value="all">Toutes</option><option value="mapped">Associées</option><option value="unmapped">Non associées</option></select></label>
+      </div>
+      <div class="empty" *ngIf="!groups.length">Aucune classe importée. <a routerLink="/numerisation/importations">Importer une liste</a></div>
+      <div class="empty" *ngIf="groups.length && !filteredClasses.length">Aucun groupe ne correspond à la recherche.</div>
+      <div class="table-wrap" *ngIf="filteredClasses.length">
+        <table><thead><tr><th>Classe officielle</th><th>Élèves / liens</th><th>Classe interne</th><th>État</th><th>Actions</th></tr></thead>
+          <tbody><tr *ngFor="let g of shownClasses; trackBy: trackId">
+            <td><strong class="arabic" dir="auto">{{g.class_label}}</strong><small dir="auto">{{g.stream_label || '—'}}<span *ngIf="g.official_code"> · {{g.official_code}}</span></small></td>
+            <td><strong>{{g.valid_associations}} / {{g.students}}</strong><div class="track mini"><div [style.width.%]="percent(g.valid_associations,g.students)"></div></div></td>
+            <td class="select-cell">
+              <select [(ngModel)]="classDrafts[g.id]" [disabled]="disabled" [attr.aria-label]="'Classe interne de '+g.class_label">
+                <option [ngValue]="null">Sélectionner</option>
+                <option *ngFor="let c of internalClasses" [ngValue]="c.id">{{c.name}} · {{c.cycle}}</option>
+              </select>
+              <small *ngIf="g.internal_class_name">Actuelle : {{g.internal_class_name}}</small>
+            </td>
+            <td><span class="badge" [class.good]="g.class_group_id !== null" [class.warning]="g.class_group_id === null">{{g.class_group_id !== null ? 'Associée' : 'À associer'}}</span></td>
+            <td>
+              <div class="row-actions">
+                <button class="btn small primary" type="button" (click)="saveClass(g)" [disabled]="disabled || classDrafts[g.id] == null || classDrafts[g.id] === g.class_group_id"><i class="bi bi-check2"></i> Enregistrer</button>
+                <button class="btn small danger" type="button" *ngIf="g.class_group_id !== null" (click)="saveClass(g,true)" [disabled]="disabled">Retirer</button>
+                <button class="btn small secondary" type="button" (click)="openGroup(g,'eleves')" [disabled]="disabled"><i class="bi bi-people"></i> Élèves</button>
+                <button class="btn small secondary" type="button" (click)="openGroup(g,'matieres')" [disabled]="disabled"><i class="bi bi-journal-check"></i> Matières</button>
+              </div>
+            </td>
+          </tr></tbody>
+        </table>
+      </div>
+      <ng-container *ngTemplateOutlet="pager; context:{total:filteredClasses.length,page:classPage,kind:'classes'}"></ng-container>
+    </section>
+
+    <!-- Élèves et matières : contexte partagé -->
+    <section class="panel class-context" *ngIf="tab === 'eleves' || tab === 'matieres'">
+      <label>Classe officielle
+        <select [ngModel]="groupId" (ngModelChange)="changeGroup($event)" [disabled]="disabled || !groups.length">
+          <option [ngValue]="null">Sélectionner une classe</option>
+          <option *ngFor="let g of groups" [ngValue]="g.id">{{g.class_label}} · {{g.internal_class_name || 'Non associée'}}</option>
+        </select>
+      </label>
+      <div *ngIf="group as g" class="context-info">
+        <span class="badge" [class.good]="g.class_group_id !== null" [class.warning]="g.class_group_id === null">{{g.internal_class_name || 'Classe interne non associée'}}</span>
+        <span>{{g.valid_associations}} / {{g.students}} liens cohérents</span>
+        <a *ngIf="g.class_group_id === null" routerLink="/numerisation/classes">Associer la classe</a>
+      </div>
+      <div class="empty" *ngIf="!groups.length">Importez d’abord une liste officielle.</div>
+    </section>
+
+    <!-- Élèves -->
+    <section class="panel" *ngIf="tab === 'eleves' && group">
+      <div class="section-head">
+        <div><h2>Association des élèves</h2><p>Les élèves importés sont accessibles aux enseignants après association de la classe. Confirmez leur identité dans la régularisation des élèves.</p></div>
+        <span class="badge info">{{students.totalElements}} élève(s)</span>
+      </div>
+      <div class="table-wrap" *ngIf="students.content.length">
+        <table>
+          <thead><tr><th>Nom officiel</th><th>Matricule de l’État</th><th>Naissance</th><th>Élève de l’application</th><th>État</th><th>Actions</th></tr></thead>
+          <tbody><tr *ngFor="let r of students.content; trackBy:trackId" [class.selected]="selectedStudent?.id === r.id">
+            <td><strong dir="auto" class="arabic">{{r.last_name_ar}} {{r.first_name_ar}}</strong></td>
+            <td><span *ngIf="r.official_number; else noNumber" class="mono" dir="ltr">{{r.official_number}}</span><ng-template #noNumber><span class="muted">Non renseigné</span></ng-template></td>
+            <td>{{civilDate(r.birth_date)}}</td>
+            <td><ng-container *ngIf="r.student_id !== null; else noStudent"><strong>{{r.last_name_fr}} {{r.first_name_fr}}</strong><small>{{r.student_number}}</small></ng-container><ng-template #noStudent><span class="muted">—</span></ng-template></td>
+            <td><span class="badge" [ngClass]="status[r.mapping_status]?.tone || 'neutral'">{{status[r.mapping_status]?.label || r.mapping_status}}</span></td>
+            <td><div class="row-actions">
+              <button *ngIf="r.student_id === null" type="button" class="btn small primary" (click)="openCandidate(r)" [disabled]="disabled || r.class_group_id === null"><i class="bi bi-link-45deg"></i> Associer</button>
+              <a class="btn small secondary" routerLink="/numerisation/regularisation" *ngIf="r.mapping_status === 'PROVISIONAL_LINK'"><i class="bi bi-person-check"></i> Régulariser</a>
+              <button *ngIf="r.student_id !== null && r.mapping_status !== 'PROVISIONAL_LINK'" type="button" class="btn small danger" (click)="unlink(r)" [disabled]="disabled"><i class="bi bi-link"></i> Retirer le lien</button>
+              <button *ngIf="r.official_number" type="button" class="btn small secondary" (click)="openReconcile(r)" [disabled]="disabled" title="Rapprocher une ligne provisoire avec ce matricule"><i class="bi bi-intersect"></i> Rapprocher</button>
+            </div></td>
+          </tr></tbody>
+        </table>
+      </div>
+      <div class="empty" *ngIf="!students.content.length">Aucun élève dans cette classe officielle.</div>
+      <ng-container *ngTemplateOutlet="pager; context:{total:students.totalElements,page:studentPage,kind:'students'}"></ng-container>
+
+      <div class="detail" *ngIf="selectedStudent as r" id="digitization-detail" tabindex="-1">
+        <div class="section-head">
+          <div><h3>{{detailMode === 'associate' ? 'Rechercher l’élève correspondant' : 'Rapprocher une ligne provisoire'}}</h3>
+            <p><strong dir="auto">{{r.last_name_ar}} {{r.first_name_ar}}</strong> · <span class="mono">{{r.official_number || 'Sans matricule'}}</span></p>
+          </div>
+          <button type="button" class="btn secondary small" (click)="closeDetail()" [disabled]="busy"><i class="bi bi-x-lg"></i> Fermer</button>
+        </div>
+        <p *ngIf="detailError" class="message error" role="alert">{{detailError}}</p>
+        <ng-container *ngIf="detailMode === 'associate'">
+          <form class="filters candidate-search" (ngSubmit)="searchCandidates()">
+            <label>Nom, prénom ou matricule interne<input name="candidateQuery" type="search" [(ngModel)]="candidateQuery" [disabled]="busy" placeholder="Rechercher dans la classe" maxlength="100"></label>
+            <button type="submit" class="btn secondary" [disabled]="disabled || detailLoading"><i class="bi bi-search"></i> Rechercher</button>
+          </form>
+          <p class="small-note">Le score indicatif sert uniquement à ordonner les suggestions. Vérifiez le nom, le prénom et la date de naissance.</p>
+          <div class="loading" *ngIf="detailLoading" role="status"><span></span>Recherche…</div>
+          <div class="table-wrap" *ngIf="!detailLoading && candidateRows.length">
+            <table><thead><tr><th>Élève interne</th><th>Naissance</th><th>Indice</th><th>Vérification</th><th>Action</th></tr></thead>
+              <tbody><tr *ngFor="let c of shownCandidates; trackBy:trackId" [class.selected]="candidateId === c.id">
+                <td><strong>{{c.last_name}} {{c.first_name}}</strong><small>{{c.student_number}}</small></td>
+                <td>{{civilDate(c.birth_date)}}</td><td><span class="score">{{c.suggestion_score}} / 100</span></td>
+                <td>
+                  <span *ngIf="candidateConflict(c)" class="badge danger">Conflit</span>
+                  <span *ngIf="!candidateConflict(c) && c.birth_match" class="badge good">Date identique</span>
+                  <span *ngIf="!candidateConflict(c) && !c.birth_match" class="badge neutral">À vérifier</span>
+                  <small *ngIf="c.other_official_number">Matricule lié : <span class="mono">{{c.other_official_number}}</span></small>
+                </td>
+                <td><button type="button" class="btn small" [ngClass]="candidateId===c.id?'primary':'secondary'" (click)="candidateId=c.id" [disabled]="disabled || candidateConflict(c)">{{candidateId === c.id ? 'Sélectionné' : 'Sélectionner'}}</button></td>
+              </tr></tbody>
+            </table>
+          </div>
+          <div class="empty" *ngIf="!detailLoading && !candidateRows.length && !detailError">Aucun élève correspondant dans la classe interne. Vérifiez les inscriptions ou modifiez la recherche.</div>
+          <ng-container *ngTemplateOutlet="pager; context:{total:candidateRows.length,page:candidatePage,kind:'candidates'}"></ng-container>
+          <div class="actions">
+            <span *ngIf="chosenCandidate as c" class="selected-name">Sélection : {{c.last_name}} {{c.first_name}}</span>
+            <button type="button" class="btn primary" (click)="confirmCandidate()" [disabled]="!canConfirmCandidate"><i class="bi bi-check2-circle"></i> Confirmer l’association</button>
+          </div>
+        </ng-container>
+        <ng-container *ngIf="detailMode === 'reconcile'">
+          <p class="small-note">Utilisez ce rapprochement uniquement pour une ligne sans matricule qui représente le même élève. La ligne officielle sera conservée.</p>
+          <div class="loading" *ngIf="detailLoading" role="status"><span></span>Chargement des lignes provisoires…</div>
+          <div class="table-wrap" *ngIf="!detailLoading && provisionalRows.length">
+            <table><thead><tr><th>Nom provisoire</th><th>Date de naissance</th><th>Élève interne</th><th>Action</th></tr></thead>
+              <tbody><tr *ngFor="let p of shownProvisional; trackBy:trackId" [class.selected]="provisionalId===p.id">
+                <td dir="auto">{{p.last_name_ar}} {{p.first_name_ar}}</td><td>{{civilDate(p.birth_date)}}</td>
+                <td>{{p.student_id !== null ? p.last_name_fr+' '+p.first_name_fr : 'Non associé'}}</td>
+                <td><button class="btn small secondary" type="button" (click)="provisionalId=p.id" [disabled]="disabled || provisionalConflict(p)">{{provisionalId===p.id?'Sélectionné':'Sélectionner'}}</button><small *ngIf="provisionalConflict(p)">Conflit d’identité</small></td>
+              </tr></tbody>
+            </table>
+          </div>
+          <div *ngIf="!detailLoading && !provisionalRows.length && !detailError" class="empty">Aucune ligne provisoire à rapprocher dans cette classe.</div>
+          <ng-container *ngTemplateOutlet="pager; context:{total:provisionalRows.length,page:provisionalPage,kind:'provisional'}"></ng-container>
+          <div class="actions"><button type="button" class="btn primary" (click)="confirmReconcile()" [disabled]="disabled || detailLoading || !chosenProvisional"><i class="bi bi-intersect"></i> Confirmer le rapprochement</button></div>
+        </ng-container>
+      </div>
+    </section>
+
+    <!-- Matières et enseignants -->
+    <section class="panel" *ngIf="tab === 'matieres' && group">
+      <div class="section-head"><div><h2>Matières et enseignants</h2><p>Associez chaque référence de matière officielle à une affectation existante de la classe.</p></div><span class="badge info">{{subjects.length}} référence(s)</span></div>
+      <div class="empty" *ngIf="!subjects.length">Aucune matière recensée. Importez un fichier Excel officiel pour récupérer les codes matières.</div>
+      <p *ngIf="subjects.length && !assignments.length" class="message warning"><i class="bi bi-info-circle"></i>Aucune affectation interne disponible. Associez la classe puis vérifiez les affectations des enseignants.</p>
+      <div class="table-wrap" *ngIf="subjects.length">
+        <table><thead><tr><th>Matière officielle</th><th>Trimestre</th><th>Code</th><th>Affectation interne</th><th>État</th><th>Actions</th></tr></thead>
+          <tbody><tr *ngFor="let r of shownSubjects; trackBy:trackId">
+            <td><strong dir="auto" class="arabic">{{r.subject_label}}</strong></td><td>T{{r.term}}</td><td class="mono">{{r.official_subject_code}}</td>
+            <td class="assignment-cell">
+              <select [(ngModel)]="subjectDrafts[r.id]" [disabled]="disabled || !assignments.length" [attr.aria-label]="'Affectation pour '+r.subject_label">
+                <option [ngValue]="null">Sélectionner</option>
+                <option *ngFor="let a of assignments" [ngValue]="a.id">{{assignmentLabel(a)}}</option>
+              </select>
+              <small *ngIf="r.teaching_assignment_id !== null">{{r.internal_subject}} · {{r.teacher_last_name}} {{r.teacher_first_name}}</small>
+            </td>
+            <td><span class="badge" [class.good]="r.teaching_assignment_id !== null" [class.warning]="r.teaching_assignment_id === null">{{r.teaching_assignment_id !== null ? 'Associée' : 'À associer'}}</span></td>
+            <td><div class="row-actions">
+              <button class="btn small primary" type="button" (click)="saveSubject(r)" [disabled]="disabled || subjectDrafts[r.id] == null || subjectDrafts[r.id] === r.teaching_assignment_id"><i class="bi bi-check2"></i> Enregistrer</button>
+              <button class="btn small danger" type="button" (click)="saveSubject(r,true)" [disabled]="disabled" *ngIf="r.teaching_assignment_id !== null">Retirer</button>
+            </div></td>
+          </tr></tbody>
+        </table>
+      </div>
+      <ng-container *ngTemplateOutlet="pager; context:{total:subjects.length,page:subjectPage,kind:'subjects'}"></ng-container>
+    </section>
+
+    <!-- Historique -->
+    <section class="panel" *ngIf="tab === 'historique'">
+      <div class="section-head"><div><h2>Historique des importations</h2><p>Suivi des fichiers traités pour l’année sélectionnée.</p></div><span class="badge info">{{history.totalElements}} import(s)</span></div>
+      <div class="empty" *ngIf="!history.content.length">Aucun import pour cette année scolaire.</div>
+      <div class="table-wrap" *ngIf="history.content.length">
+        <table><thead><tr><th>Fichier</th><th>Importé le</th><th>Par</th><th>Classes</th><th>Élèves</th><th>Nouvelles lignes</th><th>Enrichies</th><th>Références matières</th></tr></thead>
+          <tbody><tr *ngFor="let r of history.content; trackBy:trackId"><td class="file-name"><i class="bi bi-file-earmark-text"></i> {{r.file_name}}<small>{{r.source_type}}</small></td><td>{{r.imported_at | date:'dd/MM/yyyy HH:mm':'GMT+1'}}</td><td>{{r.imported_by}}</td><td>{{r.class_count}}</td><td>{{r.student_count}}</td><td>{{r.new_count}}</td><td>{{r.enriched_count}}</td><td>{{r.sheet_count}}</td></tr></tbody>
+        </table>
+      </div>
+      <ng-container *ngTemplateOutlet="pager; context:{total:history.totalElements,page:historyPage,kind:'history'}"></ng-container>
+    </section>
+  </ng-container>
+</div>
+
+<ng-template #pager let-total="total" let-page="page" let-kind="kind">
+  <div class="pagination" *ngIf="total > pageSize">
+    <span>{{page * pageSize + 1}}–{{(page+1)*pageSize < total ? (page+1)*pageSize : total}} sur {{total}}</span>
+    <button type="button" class="btn secondary small" [disabled]="disabled || page === 0" (click)="goPage(kind,page-1)" aria-label="Page précédente"><i class="bi bi-chevron-left"></i> Précédent</button>
+    <span class="page-count">{{page+1}} / {{pages(total)}}</span>
+    <button type="button" class="btn secondary small" [disabled]="disabled || (page+1)*pageSize >= total" (click)="goPage(kind,page+1)" aria-label="Page suivante">Suivant <i class="bi bi-chevron-right"></i></button>
+  </div>
+</ng-template>

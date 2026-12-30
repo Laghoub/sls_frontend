@@ -89,6 +89,7 @@ export const privateRoutePermissionGuard: CanActivateChildFn = (_route, state) =
   if (auth.hasRole('ELEVE') && path !== '/student-space') return router.createUrlTree(['/student-space']);
   if (auth.hasRole('ENSEIGNANT') && path !== '/assessment-planning/teacher' && !(/^\/my-space(?:\/|$)/).test(path)) return router.createUrlTree(['/my-space']);
   if (path === '/access-denied') return true;
+  if (path === '/numerisation' || path.startsWith('/numerisation/')) return auth.hasRole('ADMIN') || router.createUrlTree(['/access-denied']);
   if (path === '/enquetes-distinctions' || path.startsWith('/enquetes-distinctions/')) return auth.hasRole('ADMIN') || router.createUrlTree(['/access-denied']);
   if (path === '/pedagogy/online-quiz-results') return auth.hasRole('ADMIN') || router.createUrlTree(['/access-denied']);
   if (path === '/assessment-planning/teacher') return auth.hasRole('ENSEIGNANT') || auth.hasPermission('PORTAIL_ENSEIGNANT_ACCEDER');

@@ -1,0 +1,19 @@
+<div class="official-parent">
+  <header><div><h2>Bulletins et notes officielles</h2><p>Résultats validés et publiés par l’établissement.</p></div><button type="button" class="refresh" (click)="load()" [disabled]="loading||studentId===null"><i class="bi bi-arrow-clockwise"></i> Actualiser</button></header>
+  <p class="feedback" *ngIf="studentId===null">Sélectionnez un enfant.</p>
+  <p class="feedback" role="status" *ngIf="loading">Chargement des bulletins…</p>
+  <p class="feedback error" role="alert" *ngIf="error">{{error}}</p>
+  <ng-container *ngIf="!loading&&!error&&studentId!==null">
+    <p class="feedback" *ngIf="!rows.length">Aucun bulletin ni note officielle publiée pour cet enfant.</p>
+    <ng-container *ngIf="rows.length">
+      <div class="filters">
+        <label>Année scolaire<select [(ngModel)]="yearId" (ngModelChange)="changeYear()"><option *ngFor="let y of years" [ngValue]="y.id">{{y.label}}</option></select></label>
+        <label>Trimestre<select [(ngModel)]="term"><option *ngFor="let t of terms" [ngValue]="t">Trimestre {{t}}</option></select></label>
+      </div>
+      <ng-container *ngFor="let b of filtered;trackBy:trackBulletin">
+        <app-bulletin-table [bulletin]="b"></app-bulletin-table>
+        <app-parent-bulletin-analysis *ngIf="b.analysis as analysis" [analysis]="analysis"></app-parent-bulletin-analysis>
+      </ng-container>
+    </ng-container>
+  </ng-container>
+</div>
