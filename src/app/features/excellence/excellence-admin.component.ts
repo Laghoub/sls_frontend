@@ -8,6 +8,7 @@ import { SchoolYearService } from '../school/school-years/services/school-year.s
 import { SchoolYear } from '../school/school-years/models/school-year.model';
 import { PaginatedTableDirective } from '../../shared/directives/paginated-table.directive';
 import { ExcellenceService } from './excellence.service';
+import { ExcellenceSurveyDashboardComponent } from './excellence-survey-dashboard.component';
 import { availableOptions, placeKey, PodiumGroup, POSITIONS, podiumPosition } from './excellence-podium';
 import { algerianInput, Campaign, CampaignConfig, Candidate, CYCLES, CycleCode, cycleName, Comment,
   IssuedCode, Language, Page, Question, SatisfactionStatistics, SchoolClass, schoolDate,
@@ -30,7 +31,7 @@ const TABS:{key:Tab;label:string;icon:string}[]=[
 ];
 
 @Component({
-  selector:'app-excellence-admin',standalone:true,imports:[CommonModule,FormsModule,RouterLink,PaginatedTableDirective],
+  selector:'app-excellence-admin',standalone:true,imports:[CommonModule,FormsModule,RouterLink,PaginatedTableDirective,ExcellenceSurveyDashboardComponent],
   templateUrl:'./excellence-admin.component.html',styleUrl:'./excellence-admin.component.scss'
 })
 export class ExcellenceAdminComponent implements OnInit,OnDestroy {
@@ -57,6 +58,7 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
   error='';
   success='';
   loaded=false;
+  surveyRefreshKey=0;
   config:CampaignConfig=this.defaultConfig(null);
   classes:SchoolClass[]=[];
   classQuestions:Question[]=[];
@@ -186,13 +188,11 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
     try{
       switch(tab){
         case 'campagne':{const [rows,codeStatus]=await Promise.all([firstValueFrom(this.api.classes(id)),firstValueFrom(this.api.surveyCodeStatus(id))]);if(this.current(req)){this.classes=rows;this.surveyCodeStatus=codeStatus;}break;}
-        case 'statistiques':{
-          const [classes,stats]=await Promise.all([firstValueFrom(this.api.classes(id)),firstValueFrom(this.api.statistics(id,this.filterCycle,this.filterClass))]);
-          if(this.current(req)){this.classes=classes;this.stats=stats;}break;
-        }
+        case 'statistiques':
         case 'commentaires':{
-          const [classes,comments]=await Promise.all([firstValueFrom(this.api.classes(id)),firstValueFrom(this.api.comments(id,this.filterCycle,this.filterClass,this.pageIndex,this.pageSize))]);
-          if(this.current(req)){this.classes=classes;this.comments=comments;}break;
+          // The dedicated dashboard owns its filters, pagination and request lifecycle.
+          this.surveyRefreshKey++;
+          break;
         }
         case 'candidats':{
           const rows=await firstValueFrom(this.api.candidates(id,this.filterCycle,this.candidateQuery,this.reviewOnly,this.pageIndex,this.pageSize));

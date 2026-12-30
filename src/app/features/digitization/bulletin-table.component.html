@@ -1,0 +1,26 @@
+<section class="bulletin">
+  <header class="summary">
+    <div><span class="overline">{{bulletin.schoolYear || ''}} · Trimestre {{bulletin.term}}</span><h3>{{bulletin.className}}</h3>
+      <span class="state" [class.ready]="bulletin.generalAverage!==null">{{bulletinStatus(bulletin)}}</span>
+      <p *ngIf="bulletin.profile!=='1AP' && bulletin.missingSubjects">Matières à compléter : {{bulletin.missingSubjects}}</p>
+    </div>
+    <div class="average"><span>Moyenne générale</span><strong *ngIf="bulletin.generalAverage!==null;else unavailable">{{bulletin.generalAverage | number:'1.2-2'}} <small>/ 20</small></strong><ng-template #unavailable><strong>—</strong></ng-template>
+      <span *ngIf="admin && !bulletin.coefficientsConfirmed && bulletin.calculatedAverage!=null">Provisoire : {{bulletin.calculatedAverage | number:'1.2-2'}} / 20</span>
+      <span *ngIf="bulletin.generalAverage!==null">Total coefficients : {{bulletin.coefficientTotal}}</span></div>
+  </header>
+  <div class="notice" *ngIf="bulletin.generalAverage===null && bulletin.profile!=='1AP'">{{bulletin.coefficientsConfirmed?'Les résultats disponibles sont affichés. La moyenne générale sera disponible lorsque le bulletin sera complet.':'La moyenne générale sera disponible après confirmation des matières et coefficients par l’administration.'}}</div>
+  <div class="table-wrap">
+    <table><thead><tr><th>Matière</th><th>Coef.</th><th>Contrôle continu</th><th *ngIf="hasPractical">TP / Oral</th><th>Devoir</th><th *ngIf="hasSecondTest">Devoir 2</th><th>Examen</th><th>Autres notes</th><th>Moyenne / 20</th><th>Appréciation et conseil</th></tr></thead>
+      <tbody><tr *ngFor="let s of rows" [class.excluded]="!s.included || s.exempt">
+        <td><strong>{{s.subject}}</strong><small *ngIf="s.officialSubject && s.officialSubject!==s.subject" dir="auto">{{s.officialSubject}}</small></td>
+        <td>{{s.coefficient ?? '—'}}</td><td>{{displayMark(s.controlContinuous)}}</td><td *ngIf="hasPractical">{{displayMark(s.practicalOrOral)}}</td>
+        <td>{{displayMark(test(s,'03'))}}</td><td *ngIf="hasSecondTest">{{displayMark(test(s,'04'))}}</td><td>{{displayMark(s.exam)}}</td>
+        <td><div class="extra" *ngFor="let m of extras(s)"><small dir="auto">{{markLabel(m.component_code,m.label)}}</small>{{displayMark(m)}}</div><span *ngIf="!extras(s).length">—</span></td>
+        <td><strong class="subject-average" *ngIf="s.average!==null">{{s.average | number:'1.2-2'}}</strong><span *ngIf="s.average===null">—</span><small *ngIf="!s.included">Non incluse</small><small *ngIf="s.included && s.status!=='CALCULATED'">{{subjectStatus(s.status)}}</small></td>
+        <td class="comments"><div *ngIf="s.observation"><small>Observation</small><span dir="auto">{{s.observation}}</span></div><div *ngIf="s.advice"><small>Conseil</small><span dir="auto">{{s.advice}}</span></div><span *ngIf="!s.observation&&!s.advice">—</span></td>
+      </tr></tbody>
+    </table>
+  </div>
+  <p class="legend">— : non disponible ou non applicable. « Non renseigné », « Absent » et « Dispensé » ne sont pas assimilés à zéro.</p>
+  <div class="pager" *ngIf="pages>1"><span>Page {{page+1}} / {{pages}}</span><button type="button" [disabled]="page===0" (click)="page=page-1">Précédent</button><button type="button" [disabled]="page+1>=pages" (click)="page=page+1">Suivant</button></div>
+</section>

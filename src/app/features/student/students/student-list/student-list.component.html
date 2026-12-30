@@ -265,6 +265,7 @@
                     type="button"
                     class="icon-btn"
                     title="Modifier"
+                    [disabled]="student.status === 'MERGED_PEDAGOGICAL'"
                     (click)="openEdit(student)">
 
                     <i class="bi bi-pencil"></i>
@@ -561,21 +562,13 @@
 
           <p class="eyebrow">
 
-            {{
-              editing()
-                ? 'Modification'
-                : 'Création'
-            }}
+            Création
 
           </p>
 
           <h2>
 
-            {{
-              editing()
-                ? 'Modifier l’élève'
-                : 'Nouvel élève'
-            }}
+            Nouvel élève
 
           </h2>
 
@@ -625,7 +618,7 @@
             <input
               [(ngModel)]="form.lastName"
               maxlength="100"
-              [disabled]="!!editing()"
+              [disabled]="saving()"
             />
 
           </div>
@@ -642,7 +635,7 @@
             <input
               [(ngModel)]="form.firstName"
               maxlength="100"
-              [disabled]="!!editing()"
+              [disabled]="saving()"
             />
 
           </div>
@@ -659,7 +652,7 @@
             <input
               type="date"
               [(ngModel)]="form.birthDate"
-              [disabled]="!!editing()"
+              [disabled]="saving()"
             />
 
           </div>
@@ -676,7 +669,7 @@
             <input
               [(ngModel)]="form.birthPlace"
               maxlength="150"
-              [disabled]="!!editing()"
+              [disabled]="saving()"
             />
 
           </div>
@@ -692,7 +685,7 @@
 
             <select
               [(ngModel)]="form.sex"
-              [disabled]="!!editing()">
+              [disabled]="saving()">
 
               <option value="">
                 Non renseigné
@@ -722,7 +715,7 @@
             <input
               [(ngModel)]="form.nationality"
               maxlength="80"
-              [disabled]="!!editing()"
+              [disabled]="saving()"
             />
 
           </div>
@@ -739,7 +732,7 @@
             <input
               [(ngModel)]="form.address"
               maxlength="300"
-              [disabled]="!!editing()"
+              [disabled]="saving()"
             />
 
           </div>
@@ -756,7 +749,7 @@
             <input
               [(ngModel)]="form.phone"
               maxlength="30"
-              [disabled]="!!editing()"
+              [disabled]="saving()"
             />
 
           </div>
@@ -773,7 +766,7 @@
             <input
               [(ngModel)]="form.secondaryPhone"
               maxlength="30"
-              [disabled]="!!editing()"
+              [disabled]="saving()"
             />
 
           </div>
@@ -791,7 +784,7 @@
               type="email"
               [(ngModel)]="form.email"
               maxlength="150"
-              [disabled]="!!editing()"
+              [disabled]="saving()"
             />
 
           </div>
@@ -813,7 +806,7 @@
 
           <!-- MATRICULE AUTOMATIQUE -->
 
-          @if (!editing()) {
+          @if (modal()) {
 
             <div class="field full">
 
@@ -879,19 +872,6 @@
         </div>
 
 
-        @if (editing()) {
-
-          <div class="alert">
-
-            Pour cette première version,
-            l'identité de la personne est
-            affichée mais seule la partie
-            scolaire de l'élève est modifiée
-            depuis cet écran.
-
-          </div>
-
-        }
 
       </div>
 
@@ -947,4 +927,7 @@
 
   </div>
 
+}
+@if (editing(); as selected) {
+  <app-student-editor [studentId]="selected.id" (closed)="closeEditor()" (saved)="studentUpdated($event)"></app-student-editor>
 }

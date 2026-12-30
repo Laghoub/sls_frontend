@@ -1,3 +1,4 @@
+import { StudentEditorComponent } from '../../shared/student-editor/student-editor.component';
 import { PaginatedTableDirective } from '../../../../shared/directives/paginated-table.directive';
 import { CommonModule } from '@angular/common';
 import {
@@ -89,7 +90,7 @@ type Tab =
 
   standalone: true,
 
-  imports: [PaginatedTableDirective, 
+  imports: [StudentEditorComponent, PaginatedTableDirective, 
     CommonModule,
     FormsModule,
     RouterLink
@@ -152,6 +153,20 @@ export class StudentDetailComponent {
 
   readonly student =
     signal<Student | null>(null);
+
+  readonly editingIdentity=signal(false);
+
+  openStudentEditor():void {
+    if(this.student() && this.student()?.status!=='MERGED_PEDAGOGICAL' && this.auth.hasPermission('ELEVE_MODIFIER')){
+      this.error.set('');this.success.set('');this.editingIdentity.set(true);
+    }
+  }
+
+  studentUpdated(student:Student):void {
+    this.student.set(student);
+    this.editingIdentity.set(false);
+    this.success.set('Informations de l’élève enregistrées.');
+  }
 
   readonly guardians =
     signal<GuardianView[]>([]);

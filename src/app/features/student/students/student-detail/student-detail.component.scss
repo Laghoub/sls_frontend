@@ -1,1 +1,4 @@
 @use '../../../student/shared/student-page.scss';
+
+.identity-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:640px){.page-header{flex-wrap:wrap}.identity-actions{justify-content:flex-start}}

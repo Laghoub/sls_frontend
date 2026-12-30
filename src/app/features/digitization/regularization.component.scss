@@ -1,0 +1,8 @@
+.reg-counts {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:16px 0;}
+.reg-counts button {background:transparent;border:1px solid #cbd5e1;border-radius:8px;padding:12px;text-align:left;color:inherit;cursor:pointer;}
+.reg-counts strong {display:block;font-size:1.5rem;}
+.reg-fields {display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:14px 0;}
+.reg-fields label {display:grid;gap:5px;}
+.reg-detail {border-top:1px solid #cbd5e1;margin-top:24px;padding-top:20px;}
+.reg-detail textarea {display:block;width:100%;min-height:75px;}
+.reg-fields input,.reg-fields select,.reg-detail textarea {padding:8px;border:1px solid #cbd5e1;border-radius:6px;}

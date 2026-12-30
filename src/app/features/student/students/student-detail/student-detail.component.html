@@ -2,14 +2,17 @@
   <header class="page-header">
     <div>
       <p class="eyebrow">Dossier élève</p>
-      <h1>{{ student()?.studentNumber || "Chargement..." }}</h1>
+      <h1 dir="auto">{{ student()?.lastName || '' }} {{ student()?.firstName || '' }}<ng-container *ngIf="!student()?.lastName&&!student()?.firstName">{{ student()?.studentNumber || "Chargement..." }}</ng-container></h1>
       <p class="subtitle">
-        Person #{{ student()?.personId }} · {{ student()?.status }}
+        {{ student()?.studentNumber || '—' }} · {{ student()?.status }}
       </p>
     </div>
-    <a class="btn btn-soft" routerLink="/student/students"
-      ><i class="bi bi-arrow-left"></i>Retour</a
-    >
+    <div class="identity-actions">
+      @if (student() && student()?.status!=='MERGED_PEDAGOGICAL' && auth.hasPermission('ELEVE_MODIFIER')) {
+        <button type="button" class="btn btn-primary" (click)="openStudentEditor()"><i class="bi bi-pencil-square"></i>Modifier les informations</button>
+      }
+      <a class="btn btn-soft" routerLink="/student/students"><i class="bi bi-arrow-left"></i>Retour</a>
+    </div>
   </header>
   @if (success()) {
     <div class="alert success">{{ success() }}</div>
@@ -361,4 +364,8 @@
       </div>
     </section>
   </div>
+}
+
+@if (editingIdentity()) {
+  <app-student-editor [studentId]="id" (closed)="editingIdentity.set(false)" (saved)="studentUpdated($event)"></app-student-editor>
 }

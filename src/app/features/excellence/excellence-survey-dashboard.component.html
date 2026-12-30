@@ -1,0 +1,115 @@
+<div class="survey-dashboard">
+  <section class="sheet filter-sheet">
+    <div class="section-head"><div><h2><i class="bi bi-funnel"></i> {{mode==='analysis'?'Périmètre de l’analyse':'Filtrer les commentaires'}}</h2>
+      <p>Combinez les filtres pour consulter précisément les réponses qui vous intéressent.</p></div>
+      <button type="button" class="secondary" (click)="reloadReferences()" [disabled]="referenceBusy||busy"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
+    </div>
+    <p class="message" *ngIf="referenceBusy" role="status">Chargement des filtres…</p>
+    <p class="message error" *ngIf="referenceError" role="alert">{{referenceError}}</p>
+    <form *ngIf="references&&!referenceBusy&&!referenceError" (ngSubmit)="apply()">
+      <div class="filter-grid">
+        <label>Cycle<select name="cycle" [(ngModel)]="draft.cycleCode" (ngModelChange)="changeScope()"><option value="">Tous les cycles</option><option *ngFor="let c of cycles" [value]="c.code">{{c.fr}}</option></select></label>
+        <label>Classe<select name="class" [(ngModel)]="draft.classId" (ngModelChange)="changeScope()"><option [ngValue]="null">Toutes les classes</option><option *ngFor="let c of classes" [ngValue]="c.class_id">{{c.class_name}}</option></select></label>
+        <label>Catégorie<select name="category" [(ngModel)]="draft.category" (ngModelChange)="changeCategory()"><option *ngFor="let c of references.categories" [value]="c.code">{{c.labelFr}}</option></select></label>
+        <label>Enseignant<select name="teacher" [(ngModel)]="draft.teacherId" (ngModelChange)="changeAssignment()" [disabled]="!teachingAllowed"><option [ngValue]="null">Tous les enseignants</option><option *ngFor="let t of teachers" [ngValue]="t.id">{{t.label}}</option></select></label>
+        <label>Matière<select name="subject" [(ngModel)]="draft.subjectId" (ngModelChange)="changeAssignment()" [disabled]="!teachingAllowed"><option [ngValue]="null">Toutes les matières</option><option *ngFor="let s of subjects" [ngValue]="s.id">{{s.label}}</option></select></label>
+        <label *ngIf="mode==='analysis'">Répondant<select name="respondent" [(ngModel)]="draft.respondent"><option value="">Parents et élèves</option><option *ngFor="let r of references.respondents" [value]="r.code">{{r.labelFr}}</option></select></label>
+        <label *ngIf="mode==='comments'">Mot-clé<input name="search" type="search" [(ngModel)]="search" maxlength="120" placeholder="Rechercher dans les commentaires…"></label>
+      </div>
+      <div class="filter-actions"><span class="muted" *ngIf="pendingFilters">Filtres modifiés : appliquez-les pour actualiser les résultats.</span>
+        <button type="button" class="secondary" (click)="reset()" [disabled]="busy">Réinitialiser</button>
+        <button type="submit" class="primary" [disabled]="busy"><i class="bi bi-funnel-fill"></i> Appliquer les filtres</button>
+      </div>
+    </form>
+  </section>
+  <div class="export-row" *ngIf="references&&!referenceError">
+    <div class="applied"><i class="bi bi-check2-circle"></i> <strong>Périmètre affiché :</strong> {{appliedLabel}}</div>
+    <div class="export-action">
+      <button type="button" class="primary pdf-export" (click)="exportPdf()" [disabled]="!canExport">
+        <i class="bi bi-file-earmark-pdf"></i>
+        {{exporting?'Préparation du PDF…':mode==='analysis'?'Exporter les statistiques (PDF)':'Exporter les commentaires (PDF)'}}
+      </button>
+      <small *ngIf="mode==='comments'&&!busy&&!error&&!referenceBusy">{{comments.totalElements}} commentaire(s) · toutes les pages du filtre appliqué</small>
+      <small *ngIf="mode==='analysis'">Tous les regroupements du périmètre affiché</small>
+    </div>
+  </div>
+  <div class="message error" *ngIf="exportError" role="alert">{{exportError}}</div>
+  <p class="message" *ngIf="busy" role="status">Chargement des résultats…</p>
+  <div class="message error" *ngIf="error" role="alert">{{error}} <button class="secondary" type="button" (click)="retry()">Réessayer</button></div>
+
+  <ng-container *ngIf="mode==='analysis'">
+    <ng-container *ngIf="analysis as a">
+      <div class="kpi-grid">
+        <article class="kpi accent"><i class="bi bi-star"></i><span>Satisfaction moyenne</span><strong>{{visibleAverage(a.overview)===null?'—':(visibleAverage(a.overview)|number:'1.2-2')}} <small>/ 10</small></strong><p>{{a.overview.sufficient?'Moyenne des réponses sélectionnées':a.overview.responses?'Seuil de confidentialité non atteint':'Aucune note disponible'}}</p></article>
+        <article class="kpi"><i class="bi bi-chat-dots"></i><span>Formulaires reçus</span><strong>{{a.participation.responses}}</strong><p>{{a.participation.parents}} parents · {{a.participation.students}} élèves</p></article>
+        <article class="kpi"><i class="bi bi-list-check"></i><span>Réponses notées dans les filtres</span><strong>{{a.overview.responses}}</strong><p>{{a.overview.ratings}} notes déposées</p></article>
+        <article class="kpi"><i class="bi bi-emoji-smile"></i><span>Opinions favorables</span><strong>{{a.overview.sufficient&&a.overview.positive_rate!=null?(a.overview.positive_rate|number:'1.0-1')+' %':'—'}}</strong><p>Moyenne individuelle ≥ 8 / 10</p></article>
+      </div>
+      <div class="chart-grid">
+        <section class="sheet">
+          <div class="section-head"><div><h2>Répartition de la satisfaction</h2><p>Une moyenne par formulaire noté.</p></div><i class="bi bi-pie-chart"></i></div>
+          <ng-container *ngIf="a.overview.sufficient;else protectedRates">
+            <div class="stacked" role="img" [attr.aria-label]="'Favorables '+a.overview.positive_rate+' %, intermédiaires '+a.overview.neutral_rate+' %, faibles '+a.overview.low_rate+' %'">
+              <span class="high" [style.width.%]="percent(a.overview.positive_rate)"></span><span class="medium" [style.width.%]="percent(a.overview.neutral_rate)"></span><span class="low" [style.width.%]="percent(a.overview.low_rate)"></span>
+            </div>
+            <div class="rate-legend"><div><i class="dot high"></i> Favorables (8–10)<strong>{{a.overview.positive_rate|number:'1.0-1'}} %</strong></div><div><i class="dot medium"></i> Intermédiaires (plus de 5, moins de 8)<strong>{{a.overview.neutral_rate|number:'1.0-1'}} %</strong></div><div><i class="dot low"></i> À l’attention (5 ou moins)<strong>{{a.overview.low_rate|number:'1.0-1'}} %</strong></div></div>
+          </ng-container>
+          <ng-template #protectedRates><p class="empty">Données insuffisantes pour afficher ces pourcentages (minimum {{a.minimumResponses}} réponses).</p></ng-template>
+        </section>
+        <section class="sheet">
+          <div class="section-head"><div><h2>Distribution des notes</h2><p>Nombre de notes effectivement déposées, de 1 à 10.</p></div><i class="bi bi-bar-chart"></i></div>
+          <div class="histogram" *ngIf="a.scoreDistribution.length;else protectedRates">
+            <div class="histogram-item" *ngFor="let d of a.scoreDistribution">
+              <span class="hist-count">{{d.ratings}}</span><div class="hist-track"><span [style.height.%]="percent(d.ratings,distributionMax)" [class]="scoreClass(d.score)"></span></div><small>{{d.score}}</small>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="sheet">
+        <div class="section-head"><div><h2>Comparer les moyennes</h2><p>Choisissez le niveau d’analyse, puis cliquez sur « Voir » pour affiner le périmètre.</p></div></div>
+        <div class="group-controls">
+          <label>Regrouper<select [(ngModel)]="group" (ngModelChange)="groupPage=0;groupQuery=''"><option *ngFor="let g of groups" [ngValue]="g.key">{{g.label}}</option></select></label>
+          <label>Trier<select [(ngModel)]="sort" (ngModelChange)="groupPage=0"><option value="name">Nom</option><option value="scoreDesc">Moyenne décroissante</option><option value="scoreAsc">Moyenne croissante</option><option value="responses">Nombre de réponses</option></select></label>
+          <label>Rechercher<input type="search" [(ngModel)]="groupQuery" (ngModelChange)="groupPage=0" placeholder="Nom, classe, matière…"></label>
+        </div>
+        <div class="table-wrap" *ngIf="groupRows.length">
+          <table><thead><tr><th>{{groupLabel}}</th><th>Réponses notées</th><th>Moyenne / 10</th><th>Favorables</th><th>Action</th></tr></thead>
+          <tbody><tr *ngFor="let r of groupVisible"><td><strong dir="auto">{{rowLabel(r)}}</strong><small *ngIf="r.cycle_code&&group!=='byCycle'">{{cycleLabel(r.cycle_code)}}</small></td><td>{{r.responses}}</td>
+            <td><ng-container *ngIf="visibleAverage(r)!==null;else masked"><div class="score-cell"><div class="track"><span [class]="scoreClass(visibleAverage(r))" [style.width.%]="percent(visibleAverage(r),10)"></span></div><strong>{{visibleAverage(r)|number:'1.2-2'}}</strong></div></ng-container><ng-template #masked><small>Masquée (moins de {{a.minimumResponses}})</small></ng-template></td>
+            <td>{{r.sufficient&&r.positive_rate!=null?(r.positive_rate|number:'1.0-1')+' %':'—'}}</td><td><button class="secondary small" type="button" (click)="drill(r)">Voir</button></td></tr></tbody></table>
+        </div>
+        <p class="empty" *ngIf="!groupRows.length">Aucun résultat pour ce regroupement et ces filtres.</p>
+        <div class="pager" *ngIf="groupPages>1"><span>{{groupPage*pageSize+1}}–{{groupPage*pageSize+groupVisible.length}} sur {{groupRows.length}}</span><button type="button" class="secondary" [disabled]="groupPage===0" (click)="groupPage=groupPage-1">Précédent</button><button type="button" class="secondary" [disabled]="groupPage+1>=groupPages" (click)="groupPage=groupPage+1">Suivant</button></div>
+      </section>
+      <div class="chart-grid" *ngIf="a.highlights.strengths.length||a.highlights.attention.length">
+        <section class="sheet insight"><h2><i class="bi bi-check-circle"></i> Points appréciés</h2><p *ngIf="!a.highlights.strengths.length">Aucun domaine au-dessus du seuil favorable.</p>
+          <div class="insight-row" *ngFor="let r of a.highlights.strengths"><span>{{rowLabel(r)}}</span><strong>{{visibleAverage(r)|number:'1.2-2'}} / 10</strong></div></section>
+        <section class="sheet insight attention"><h2><i class="bi bi-exclamation-circle"></i> Points à approfondir</h2><p *ngIf="!a.highlights.attention.length">Aucun domaine au seuil faible.</p>
+          <div class="insight-row" *ngFor="let r of a.highlights.attention"><span>{{rowLabel(r)}}</span><strong>{{visibleAverage(r)|number:'1.2-2'}} / 10</strong></div></section>
+        <p class="span-all muted">{{a.highlights.note}}</p>
+      </div>
+      <section class="sheet">
+        <details><summary>Participation par classe (formulaires, indépendamment des matières/services filtrés)</summary>
+          <div class="table-wrap"><table><thead><tr><th>Cycle</th><th>Classe</th><th>Parents</th><th>Élèves</th><th>Formulaires</th></tr></thead><tbody><tr *ngFor="let r of participationVisible"><td>{{cycleLabel(r.cycle_code)}}</td><td>{{r.class_name}}</td><td>{{r.parents}}</td><td>{{r.students}}</td><td><strong>{{r.responses}}</strong></td></tr></tbody></table></div>
+          <div class="pager" *ngIf="participationPages>1"><span>Page {{participationPage+1}} / {{participationPages}}</span><button type="button" class="secondary" [disabled]="participationPage===0" (click)="participationPage=participationPage-1">Précédent</button><button type="button" class="secondary" [disabled]="participationPage+1>=participationPages" (click)="participationPage=participationPage+1">Suivant</button></div>
+        </details>
+        <p class="method"><i class="bi bi-shield-check"></i> Les moyennes donnent le même poids à chaque formulaire noté. Les résultats des groupes comptant moins de {{a.minimumResponses}} réponses sont masqués. Les formulaires reçus ne représentent pas un taux de participation de la totalité des élèves inscrits.</p>
+      </section>
+    </ng-container>
+    <section class="sheet vote-sheet">
+      <div class="section-head"><div><h2>Participation au vote des enseignants</h2><p>Toute la campagne, indépendamment des filtres de satisfaction.</p></div><a class="secondary" routerLink="/enquetes-distinctions/participation"><i class="bi bi-people"></i> Suivi nominatif</a></div>
+      <p *ngIf="voteLoading">Chargement…</p><p *ngIf="voteUnavailable">Suivi indisponible ici. Consultez la rubrique Participation enseignants.</p>
+      <div class="vote-grid" *ngIf="vote as v"><div><small>Éligibles</small><strong>{{v.eligible_teachers}}</strong></div><div><small>Ont voté</small><strong>{{v.voted}}</strong></div><div><small>N’ont pas voté</small><strong>{{v.not_voted}}</strong></div><div><small>Participation</small><strong>{{v.participation_percent|number:'1.0-1'}} %</strong></div></div>
+    </section>
+  </ng-container>
+  <section class="sheet" *ngIf="mode==='comments'&&!busy&&!error&&!referenceBusy&&!referenceError&&references">
+    <div class="section-head"><div><h2>Retours anonymes</h2><p>Commentaires des classes ayant au moins {{comments.minimumResponses??minimumResponses}} réponses.</p></div><span class="pill">{{comments.totalElements}} commentaire(s)</span></div>
+    <div class="category-counts" *ngIf="comments.byCategory?.length"><span *ngFor="let c of comments.byCategory">{{categoryLabel(c.category)}} <b>{{c.comments}}</b></span></div>
+    <div class="table-wrap" *ngIf="comments.content.length"><table class="comments-table"><thead><tr><th>Cycle / classe</th><th>Catégorie / matière</th><th>Enseignant</th><th>Commentaire</th></tr></thead><tbody>
+      <tr *ngFor="let r of comments.content"><td>{{cycleLabel(r.cycle_code)}}<strong>{{r.class_name}}</strong></td><td>{{categoryLabel(r.category||(r.service_code||'TEACHING'))}}<strong *ngIf="r.subject_name" dir="auto">{{r.subject_name}}</strong></td><td dir="auto">{{r.teacher_name||'—'}}</td><td class="comment-body" dir="auto">{{r.body}}</td></tr>
+    </tbody></table></div>
+    <p class="empty" *ngIf="!comments.content.length">Aucun commentaire visible pour ces filtres. Certaines classes peuvent être sous le seuil de confidentialité.</p>
+    <div class="pager" *ngIf="comments.totalElements>pageSize"><span>{{page*pageSize+1}}–{{page*pageSize+comments.content.length}} sur {{comments.totalElements}}</span><button type="button" class="secondary" (click)="changePage(-1)" [disabled]="page===0">Précédent</button><button type="button" class="secondary" (click)="changePage(1)" [disabled]="(page+1)*pageSize>=comments.totalElements">Suivant</button></div>
+    <p class="method"><i class="bi bi-shield-check"></i> Les commentaires ne sont liés ni à un nom, ni à une note individuelle, ni au type de répondant.</p>
+  </section>
+</div>

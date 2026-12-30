@@ -50,6 +50,20 @@ export class SidebarComponent {
         { label: 'Diplômes', icon: 'bi bi-award', route: '/enquetes-distinctions/diplomes' },
       ],
     },
+    {
+      label: 'Numérisation et bulletins',
+      icon: 'bi bi-file-earmark-spreadsheet',
+      children: [
+        { label: 'Importer les listes', icon: 'bi bi-file-earmark-arrow-up', route: '/numerisation/importations' },
+        { label: 'Association des classes', icon: 'bi bi-diagram-3', route: '/numerisation/classes' },
+        { label: 'Association des élèves', icon: 'bi bi-people', route: '/numerisation/eleves' },
+        { label: 'Régularisation des élèves', icon: 'bi bi-person-check', route: '/numerisation/regularisation' },
+        { label: 'Matières et enseignants', icon: 'bi bi-journal-check', route: '/numerisation/matieres' },
+        { label: 'Historique des imports', icon: 'bi bi-clock-history', route: '/numerisation/historique' },
+        { label: 'Notes officielles', icon: 'bi bi-journal-check', route: '/numerisation/notes' },
+        { label: 'Bulletins et moyennes', icon: 'bi bi-bar-chart-line', route: '/numerisation/bulletins' },
+      ],
+    },
     { label: 'Menu de la cantine', icon: 'bi bi-cup-hot', route: '/canteen', permission: 'CANTINE_MENU_CONSULTER' },
     { label: 'Gestion du site web', icon: 'bi bi-globe2', route: '/website-admin', permission: 'SITE_WEB_CONSULTER' },
     { label: 'Espace parent · Suivi pédagogique', icon: 'bi bi-house-heart', route: '/parent-space', permission: 'PORTAIL_PARENT_ACCEDER' },
@@ -352,6 +366,7 @@ export class SidebarComponent {
   }
 
   hasAccess(item: SidebarItem): boolean {
+    if (item.label === 'Numérisation et bulletins' || item.route?.startsWith('/numerisation/')) return this.auth.hasRole('ADMIN');
     if (item.label === 'Enquêtes et distinctions' || item.route?.startsWith('/enquetes-distinctions/')) return this.auth.hasRole('ADMIN');
     if (item.route === '/my-space/excellence-vote') return this.auth.hasRole('ENSEIGNANT');
     if (item.route === '/pedagogy/online-quiz-results') return this.auth.hasRole('ADMIN');

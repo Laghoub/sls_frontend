@@ -1,0 +1,82 @@
+<section class="analysis" [attr.dir]="lang==='ar'?'rtl':'ltr'" [attr.lang]="lang">
+  <header class="analysis-header">
+    <div><h2><i class="bi bi-graph-up-arrow"></i> {{t('Comprendre les résultats','فهم النتائج الدراسية')}}</h2><p>{{t('Un regard sur les acquis, les progrès et les objectifs de travail.','نظرة على المكتسبات والتقدم وأهداف العمل.')}}</p></div>
+    <div class="language" role="group" [attr.aria-label]="t('Langue de l’analyse','لغة التحليل')"><button type="button" [class.active]="lang==='fr'" [attr.aria-pressed]="lang==='fr'" (click)="lang='fr'">Français</button><button type="button" lang="ar" [class.active]="lang==='ar'" [attr.aria-pressed]="lang==='ar'" (click)="lang='ar'">العربية</button></div>
+  </header>
+
+  <div class="notice" *ngIf="analysis.status==='PARTIAL'"><i class="bi bi-info-circle"></i><div><strong>{{t('Analyse partielle','تحليل جزئي')}}</strong><p>{{t('Certaines matières ou coefficients ne sont pas encore confirmés. Seules les notes officielles disponibles sont analysées.','بعض المواد أو المعاملات غير مؤكدة بعد. يعتمد التحليل على العلامات الرسمية المتاحة فقط.')}}</p></div></div>
+  <div class="notice" *ngIf="analysis.status==='DESCRIPTIVE'"><i class="bi bi-book"></i><div><strong>{{t('Évaluation descriptive','تقييم وصفي')}}</strong><p>{{t('Les appréciations de l’enseignant constituent le repère principal pour suivre les acquis à ce niveau.','تعد تقديرات الأستاذ المرجع الأساسي لمتابعة المكتسبات في هذا المستوى.')}}</p></div></div>
+  <ng-container *ngIf="analysis.status!=='DESCRIPTIVE'">
+    <div class="kpis">
+      <article class="average-card"><span>{{t('Moyenne générale','المعدل العام')}}</span><strong>{{number(analysis.generalAverage)}} <small *ngIf="analysis.generalAverage!=null">/ 20</small></strong><small>{{analysis.generalAverage!=null?t('Résultat officiel publié','المعدل الرسمي المنشور'):t('Pas encore confirmée','غير مؤكد بعد')}}</small></article>
+      <article><span>{{t('Matières solides','مواد متقنة')}}</span><strong class="green">{{strongCount}}</strong><small>{{t('Moyenne ≥ 14 / 20','معدل 14 فأكثر')}}</small></article>
+      <article><span>{{t('Matières à renforcer','مواد تحتاج إلى تعزيز')}}</span><strong class="amber">{{weakCount}}</strong><small>{{t('Moyenne inférieure à 10','معدل أقل من 10')}}</small></article>
+      <article><span>{{t('Évolution du trimestre','تطور النتائج')}}</span><strong [class.green]="trendAvailable&&(analysis.trend.change??0)>0" [class.amber]="trendAvailable&&(analysis.trend.change??0)<0">{{trendAvailable?signed(analysis.trend.change):'—'}} <small *ngIf="trendAvailable">{{t('pts','نقاط')}}</small></strong><small>{{trendText}}</small></article>
+    </div>
+    <div class="coverage" *ngIf="analysis.coverage.expectedSubjects>0">
+      <div><strong>{{t('Résultats disponibles','النتائج المتاحة')}}</strong><span>{{analysis.coverage.availableSubjects}} / {{analysis.coverage.expectedSubjects}} {{t('matières calculables','مواد قابلة للحساب')}}</span></div>
+      <div class="coverage-track" role="progressbar" [attr.aria-valuenow]="analysis.coverage.availableSubjects" [attr.aria-valuemin]="0" [attr.aria-valuemax]="analysis.coverage.expectedSubjects" [attr.aria-label]="t('Matières calculables','المواد القابلة للحساب')"><span [style.width.%]="percent(analysis.coverage.rate,100)"></span></div>
+      <p *ngIf="analysis.coverage.missingSubjects||analysis.coverage.exemptSubjects||analysis.coverage.excludedSubjects||analysis.coverage.bonusSubjects">{{analysis.coverage.missingSubjects}} {{t('à compléter','ناقصة')}} · {{analysis.coverage.exemptSubjects}} {{t('dispensées','معفى منها')}} · {{analysis.coverage.excludedSubjects}} {{t('non incluses','غير محتسبة')}} · {{analysis.coverage.bonusSubjects}} {{t('bonus','إضافية')}}</p>
+    </div>
+
+    <div class="charts">
+      <article class="panel subject-panel" *ngIf="graded.length">
+        <h3>{{t('Moyenne par matière','المعدل حسب المادة')}}</h3><p>{{t('Chaque barre représente une moyenne sur 20. Le repère vertical correspond à 10.','يمثل كل شريط معدلا من 20. الخط العمودي يمثل 10.')}}</p>
+        <div class="legend"><span><i class="dot strong"></i>{{t('14 et plus','14 فأكثر')}}</span><span><i class="dot consolidate"></i>{{t('De 10 à moins de 14','من 10 إلى أقل من 14')}}</span><span><i class="dot priority"></i>{{t('Moins de 10','أقل من 10')}}</span></div>
+        <div class="subject-row" *ngFor="let s of displayedSubjects">
+          <div class="subject-label"><strong dir="auto">{{subjectName(s)}}</strong><small>{{t('Coef.','المعامل')}} {{s.coefficient??'—'}}</small></div>
+          <div class="subject-track" role="img" [attr.aria-label]="subjectName(s)+' : '+number(s.average)+' / 20'"><span [class]="bandClass(s.band)" [style.width.%]="percent(s.average)"></span><i></i></div><b>{{number(s.average)}}</b>
+        </div>
+        <div class="axis"><span>0</span><span>10</span><span>20</span></div>
+        <button type="button" class="outline" *ngIf="graded.length>visibleLimit" (click)="showAllSubjects=!showAllSubjects">{{showAllSubjects?t('Réduire la liste','تقليص القائمة'):t('Voir toutes les matières','عرض جميع المواد')}}</button>
+      </article>
+      <article class="panel distribution-panel" *ngIf="distributionTotal>0">
+        <h3>{{t('Répartition des matières','توزيع المواد')}}</h3><p>{{t('Uniquement les moyennes calculées des matières prises en compte.','معدلات المواد المحتسبة والقابلة للحساب فقط.')}}</p>
+        <div class="distribution-total"><strong>{{distributionTotal}}</strong><span>{{t('matières','مواد')}}</span></div>
+        <div class="stacked" role="img" [attr.aria-label]="t('Répartition des moyennes par niveau','توزيع المعدلات حسب المستوى')"><span *ngFor="let d of analysis.distribution" [class]="bandClass(d.band)" [style.width.%]="percent(d.count,distributionTotal)"></span></div>
+        <div class="distribution-list"><div *ngFor="let d of analysis.distribution"><i class="dot" [ngClass]="bandClass(d.band)"></i><span>{{lang==='ar'?d.labelAr:d.label}}</span><strong>{{d.count}}</strong></div></div>
+      </article>
+    </div>
+    <p class="notice" *ngIf="!hasGraphData">{{t('Les graphiques seront disponibles dès que des résultats calculables auront été publiés.','ستتوفر الرسوم البيانية بعد نشر نتائج قابلة للحساب.')}}</p>
+
+    <div class="charts" *ngIf="analysis.assessmentComparison.length||hasHistory">
+      <article class="panel" *ngIf="analysis.assessmentComparison.length">
+        <h3>{{t('Contrôle continu, devoirs et examen','التقويم المستمر والفروض والاختبار')}}</h3><p>{{t('Comparez les notes disponibles, rapportées sur 20, pour une matière.','قارن العلامات المتاحة المحولة إلى 20 في مادة واحدة.')}}</p>
+        <label>{{t('Matière','المادة')}}<select [(ngModel)]="comparisonKey"><option *ngFor="let s of analysis.assessmentComparison" [ngValue]="s.key">{{subjectName(s)}}</option></select></label>
+        <div class="comparison-row" *ngFor="let bar of comparisonBars"><div><span>{{bar.label}}</span><strong>{{number(bar.score)}} / 20</strong></div><div class="comparison-track"><span [ngClass]="bar.kind" [style.width.%]="percent(bar.score)"></span></div></div>
+        <div class="comparison-note" *ngIf="comparison&&comparison.examVsContinuous!=null"><i class="bi bi-info-circle"></i> {{t('Écart examen – contrôle continu :','الفرق بين الاختبار والتقويم المستمر:')}} <strong>{{signed(comparison.examVsContinuous)}} {{t('pts','نقاط')}}</strong></div>
+      </article>
+      <article class="panel" *ngIf="hasHistory">
+        <h3>{{t('Évolution de la moyenne générale','تطور المعدل العام')}}</h3><p>{{t('Moyennes officielles disponibles dans cette année scolaire.','المعدلات الرسمية المتاحة خلال هذه السنة الدراسية.')}}</p>
+        <div class="history-graph" role="group" [attr.aria-label]="t('Moyennes par trimestre','المعدلات حسب الفصل')">
+          <div *ngFor="let h of analysis.history" class="history-item"><strong>{{number(h.average)}}</strong><div class="history-track" [class.missing]="h.average==null"><span [style.height.%]="percent(h.average)" [class.noncomparable]="!h.comparable"></span></div><small>{{t('T','ف')}}{{h.term}}</small><span class="history-note" *ngIf="h.average!=null&&!h.comparable">{{t('Non comparable','غير قابل للمقارنة')}}</span></div>
+        </div>
+        <p class="comparison-note" *ngIf="!trendAvailable">{{t('Le calcul d’une progression exige deux bulletins comparables et complets.','يتطلب حساب التقدم كشفين كاملين وقابلين للمقارنة.')}}</p>
+        <p class="comparison-note" *ngIf="analysis.trend.ambiguousHistory">{{t('Certains trimestres présentent plusieurs bulletins ; ils ne sont pas fusionnés.','توجد عدة كشوف لبعض الفصول؛ لا يتم دمجها.')}}</p>
+      </article>
+    </div>
+    <article class="panel" *ngIf="analysis.subjectHistory.length && analysis.history.length>1">
+      <div class="block-head"><div><h3>{{t('Évolution par matière','التطور حسب المادة')}}</h3><p>{{t('Retrouvez les résultats publiés pour chaque trimestre.','تابع النتائج المنشورة لكل فصل.')}}</p></div><label>{{t('Matière','المادة')}}<select [(ngModel)]="historyKey"><option *ngFor="let s of analysis.subjectHistory" [ngValue]="s.key">{{subjectName(s)}}</option></select></label></div>
+      <div class="subject-history" *ngIf="selectedHistory as h"><div class="term-result" *ngFor="let p of h.points"><span>{{t('Trimestre','الفصل')}} {{p.term}}</span><strong>{{number(p.average)}} <small *ngIf="p.average!=null">/ 20</small></strong><div class="comparison-track"><span class="continuous" [style.width.%]="percent(p.average)"></span></div><small *ngIf="p.average!=null&&!p.comparable">{{t('Non comparable','غير قابل للمقارنة')}}</small></div></div>
+      <div class="progress-list" *ngIf="analysis.progressBySubject.length||analysis.declineBySubject.length"><div *ngFor="let s of analysis.progressBySubject"><span>{{subjectName(s)}}</span><strong class="green">{{signed(s.change)}} {{t('pts','نقاط')}}</strong></div><div *ngFor="let s of analysis.declineBySubject"><span>{{subjectName(s)}}</span><strong class="amber">{{signed(s.change)}} {{t('pts','نقاط')}}</strong></div></div>
+    </article>
+    <div class="charts" *ngIf="analysis.strengths.length||analysis.priorities.length">
+      <article class="panel insights" *ngIf="analysis.strengths.length"><h3><i class="bi bi-check-circle green"></i> {{t('Points forts à conserver','نقاط القوة')}}</h3>
+        <div class="insight" *ngFor="let s of analysis.strengths"><strong dir="auto">{{subjectName(s)}}</strong><b class="green">{{number(s.average)}} / 20</b></div></article>
+      <article class="panel insights" *ngIf="analysis.priorities.length"><h3><i class="bi bi-bullseye amber"></i> {{t('Objectifs prioritaires','الأهداف ذات الأولوية')}}</h3>
+        <div class="priority-item" *ngFor="let s of analysis.priorities"><div class="insight"><strong dir="auto">{{subjectName(s)}}</strong><b class="amber">{{number(s.average)}} / 20</b></div><div *ngIf="s.suggestedTarget!=null" class="goal">{{t('Prochain objectif indicatif :','الهدف الإرشادي القادم:')}} <strong>{{number(s.suggestedTarget)}} / 20</strong><small>{{t('Écart actuel à 10 :','الفرق الحالي عن 10:')}} {{number(s.pointsTo10)}} {{t('pts','نقاط')}}</small></div></div>
+      </article>
+    </div>
+    <article class="panel scenario" *ngIf="analysis.scenario.available&&analysis.scenario.items.length">
+      <h3><i class="bi bi-lightbulb"></i> {{t('Quel effet aurait une amélioration ?','ما أثر تحسن العلامات؟')}}</h3>
+      <p>{{t('Pour chaque matière ci-dessous, le calcul estime isolément l’effet d’une progression sur la moyenne générale.','يقدر الحساب أثر تحسن معدل كل مادة على حدة في المعدل العام.')}}</p>
+      <div class="scenario-grid"><div *ngFor="let s of analysis.scenario.items"><strong dir="auto">{{subjectName(s)}}</strong><small>{{t('Amélioration dans la matière','تحسن معدل المادة')}} {{signed(s.possibleGain)}} {{t('pts','نقاط')}} · {{t('Coef.','المعامل')}} {{s.coefficient??'—'}}</small><b>{{signed(s.estimatedGeneralGain)}} <small>{{t('pt sur la moyenne générale','نقطة في المعدل العام')}}</small></b></div></div>
+      <p class="footnote">{{lang==='ar'?analysis.scenario.noteAr:analysis.scenario.note}}</p>
+    </article>
+  </ng-container>
+  <article class="panel advice-panel" *ngIf="analysis.recommendations.length">
+    <h3><i class="bi bi-journal-check"></i> {{t('Recommandations pour la suite','توصيات للمرحلة القادمة')}}</h3>
+    <div class="advice" *ngFor="let r of analysis.recommendations" [attr.data-priority]="r.priority"><i class="bi" [ngClass]="r.priority==='HIGH'?'bi-bullseye':r.priority==='ENCOURAGEMENT'?'bi-check-circle':r.priority==='MEDIUM'?'bi-lightbulb':'bi-info-circle'"></i><div><strong dir="auto">{{lang==='ar'?r.titleAr:r.title}}</strong><p dir="auto">{{lang==='ar'?r.detailAr:r.detail}}</p></div></div>
+  </article>
+  <p class="footnote"><i class="bi bi-shield-check"></i> {{t('Cette analyse utilise les résultats publiés de votre enfant uniquement. Les objectifs sont indicatifs et servent à accompagner le dialogue avec les enseignants.','يعتمد هذا التحليل على النتائج المنشورة لابنكم فقط. الأهداف إرشادية وتساعد على الحوار مع الأساتذة.')}}</p>
+</section>

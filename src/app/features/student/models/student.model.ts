@@ -57,11 +57,9 @@ export interface StudentCreateRequest {
 
 
 export interface StudentUpdateRequest {
-
-
   initialAdmissionDate: string | null;
-
   status: string;
+  person?: PersonCreateRequest;
 }
 
 
