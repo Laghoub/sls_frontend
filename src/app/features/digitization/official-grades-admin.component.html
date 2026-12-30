@@ -1,7 +1,7 @@
 <div class="official">
   <header class="heading">
     <div><h1>Notes officielles</h1><p>Numérisation de l’État · Importation, vérification et publication aux parents</p></div>
-    <a class="btn secondary" routerLink="/numerisation/importations"><i class="bi bi-arrow-left"></i> Associations et identités</a>
+    <a *ngIf="canOpen('importations')" class="btn secondary" routerLink="/numerisation/importations"><i class="bi bi-arrow-left"></i> Associations et identités</a>
   </header>
   <div class="panel toolbar">
     <label>Année scolaire
@@ -13,11 +13,11 @@
     <button class="btn secondary" (click)="refresh()" [disabled]="busy||loading"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
   </div>
   <nav class="tabs" aria-label="Gestion des notes officielles">
-    <button [class.active]="tab==='import'" [attr.aria-current]="tab==='import'?'page':null" [disabled]="busy" (click)="setTab('import')"><i class="bi bi-file-earmark-arrow-up"></i> Importation</button>
+    <button *ngIf="canManage" [class.active]="tab==='import'" [attr.aria-current]="tab==='import'?'page':null" [disabled]="busy" (click)="setTab('import')"><i class="bi bi-file-earmark-arrow-up"></i> Importation</button>
     <button [class.active]="tab==='results'" [attr.aria-current]="tab==='results'?'page':null" [disabled]="busy" (click)="setTab('results')"><i class="bi bi-journal-check"></i> Résultats officiels</button>
     <button [class.active]="tab==='batches'" [attr.aria-current]="tab==='batches'?'page':null" [disabled]="busy" (click)="setTab('batches')"><i class="bi bi-clock-history"></i> Historique et publication</button>
-    <button [class.active]="tab==='pending'" [attr.aria-current]="tab==='pending'?'page':null" [disabled]="busy" (click)="setTab('pending')"><i class="bi bi-hourglass-split"></i> Fichiers en attente</button>
-    <a class="btn secondary" routerLink="/numerisation/bulletins">Bulletins et moyennes</a>
+    <button *ngIf="canPending" [class.active]="tab==='pending'" [attr.aria-current]="tab==='pending'?'page':null" [disabled]="busy" (click)="setTab('pending')"><i class="bi bi-hourglass-split"></i> Fichiers en attente</button>
+    <a *ngIf="canOpen('bulletins')" class="btn secondary" routerLink="/numerisation/bulletins">Bulletins et moyennes</a>
   </nav>
   <p class="notice error" role="alert" *ngIf="error">{{error}}</p>
   <p class="notice success" role="status" *ngIf="success">{{success}}</p>
@@ -34,7 +34,7 @@
         <button class="btn secondary" *ngIf="file" (click)="removeFile()" [disabled]="busy||loading">Retirer</button>
         <button class="btn primary" (click)="analyze()" [disabled]="!file||yearId===null||busy||loading"><i class="bi bi-search"></i> Analyser</button>
       </div>
-      <p class="hint">Associez les classes et matières officielles. La régularisation administrative des élèves n’est pas obligatoire : les profils pédagogiques importés sont utilisables. Les fichiers comportant des blocages restants peuvent être conservés. <a routerLink="/numerisation/matieres">Vérifier les associations</a></p>
+      <p class="hint">Associez les classes et matières officielles. La régularisation administrative des élèves n’est pas obligatoire : les profils pédagogiques importés sont utilisables. Les fichiers comportant des blocages restants peuvent être conservés. <a *ngIf="canOpen('matieres')" routerLink="/numerisation/matieres">Vérifier les associations</a></p>
     </section>
     <ng-container *ngIf="preview as p">
       <section class="panel">
@@ -48,7 +48,7 @@
         </div>
         <p class="hint">Composants : {{p.missingCount}} non renseigné(s) · {{p.absentCount}} absence(s) · {{p.exemptCount}} dispense(s). Une cellule vide n’est jamais un zéro.</p>
         <p class="notice warning" *ngIf="p.clearedCount||p.clearedCommentCount">{{p.clearedCount}} ancienne(s) note(s) et {{p.clearedCommentCount}} appréciation(s) ou conseil(s) seront effacés dans la nouvelle version. Vérifiez le détail avant confirmation.</p>
-        <p class="notice error" *ngIf="p.blockedCount">Ce lot peut être conservé en attente sans modifier les notes. Résolvez les blocages puis relancez son analyse. <a routerLink="/numerisation/eleves">Association des élèves</a> · <a routerLink="/numerisation/classes">Classes</a> · <a routerLink="/numerisation/matieres">Matières</a></p>
+        <p class="notice error" *ngIf="p.blockedCount">Ce lot peut être conservé en attente sans modifier les notes. Résolvez les blocages puis relancez son analyse. <a *ngIf="canOpen('eleves')" routerLink="/numerisation/eleves">Association des élèves</a> · <a *ngIf="canOpen('classes')" routerLink="/numerisation/classes">Classes</a> · <a *ngIf="canOpen('matieres')" routerLink="/numerisation/matieres">Matières</a></p>
         <div class="notice" *ngIf="p.duplicateBatchId">Ce fichier a déjà été importé avec ces associations. <button class="btn secondary" (click)="openDuplicate()" [disabled]="busy||loading">Voir le lot existant</button></div>
         <div class="filters">
           <label>Rechercher dans le fichier<input type="search" placeholder="Nom, matricule, classe, matière…" [(ngModel)]="search" (ngModelChange)="resetPreviewPage()"></label>
@@ -93,10 +93,10 @@
       <div class="table-wrap"><table><thead><tr><th>Fichier</th><th>Résultats</th><th>Importé par</th><th>État</th><th></th></tr></thead><tbody><tr *ngFor="let f of p.content" [class.selected]="selectedPending?.id===f.id"><td>{{f.file_name}}<small>{{f.imported_at|date:'dd/MM/yyyy HH:mm'}}</small></td><td>{{f.row_count}}</td><td>{{f.imported_by}}</td><td>{{f.integrated_batch_id!==null?'Intégré':'En attente'}}</td><td><button class="btn secondary compact" *ngIf="f.integrated_batch_id===null" [disabled]="busy||loading" (click)="analyzePending(f)">Réanalyser</button></td></tr><tr *ngIf="!p.content.length"><td colspan="5" class="empty">Aucun fichier en attente.</td></tr></tbody></table></div>
       <div class="actions" *ngIf="p.totalElements>size"><button class="btn secondary" [disabled]="busy||loading||p.page===0" (click)="pendingPage(p.page-1)">Précédent</button><span>Page {{p.page+1}} / {{pageCount(p.totalElements)}}</span><button class="btn secondary" [disabled]="busy||loading||(p.page+1)*size>=p.totalElements" (click)="pendingPage(p.page+1)">Suivant</button></div>
     </ng-container>
-    <section class="detail" *ngIf="pendingPreview as p"><div class="section-head"><h3>{{p.fileName}}</h3><button class="btn secondary" [disabled]="busy||loading" (click)="pendingPreview=null;selectedPending=null">Fermer</button></div><p>{{p.rowCount}} résultat(s) · {{p.blockedCount}} blocage(s)</p><p class="notice warning" *ngIf="p.blockedCount">Corrigez les associations signalées. <a routerLink="/numerisation/classes">Classes</a> · <a routerLink="/numerisation/matieres">Matières</a> · <a routerLink="/numerisation/regularisation">Régularisation</a></p>
+    <section class="detail" *ngIf="pendingPreview as p"><div class="section-head"><h3>{{p.fileName}}</h3><button class="btn secondary" [disabled]="busy||loading" (click)="pendingPreview=null;selectedPending=null">Fermer</button></div><p>{{p.rowCount}} résultat(s) · {{p.blockedCount}} blocage(s)</p><p class="notice warning" *ngIf="p.blockedCount">Corrigez les associations signalées. <a *ngIf="canOpen('classes')" routerLink="/numerisation/classes">Classes</a> · <a *ngIf="canOpen('matieres')" routerLink="/numerisation/matieres">Matières</a> · <a *ngIf="canOpen('regularisation')" routerLink="/numerisation/regularisation">Régularisation</a></p>
       <div class="table-wrap"><table><thead><tr><th>Élève</th><th>Classe</th><th>Matière</th><th>État</th></tr></thead><tbody><tr *ngFor="let r of pendingRows"><td dir="auto">{{r.lastNameAr}} {{r.firstNameAr}}<small>{{r.officialNumber}}</small></td><td>{{r.className||r.classLabel}}</td><td>{{r.internalSubject||r.officialSubject}}</td><td>{{changeLabels[r.change]}}<small *ngIf="r.error" class="reason">{{r.error}}</small></td></tr></tbody></table></div>
       <div class="actions" *ngIf="p.rows.length>size"><button class="btn secondary" [disabled]="pendingRowPage===0||busy||loading" (click)="pendingRowPage=pendingRowPage-1">Précédent</button><span>Page {{pendingRowPage+1}} / {{pageCount(p.rows.length)}}</span><button class="btn secondary" [disabled]="(pendingRowPage+1)*size>=p.rows.length||busy||loading" (click)="pendingRowPage=pendingRowPage+1">Suivant</button></div>
-      <p *ngIf="p.duplicateBatchId">Ce fichier correspond à un lot existant.</p><div class="actions"><button class="btn primary" [disabled]="!canIntegratePending" (click)="integratePending()">Intégrer en brouillon</button></div>
+      <p *ngIf="p.duplicateBatchId">Ce fichier correspond à un lot existant.</p><div class="actions"><button *ngIf="canManage" class="btn primary" [disabled]="!canIntegratePending" (click)="integratePending()">Intégrer en brouillon</button></div>
     </section>
   </section>
   <section class="panel" *ngIf="tab==='results'">
@@ -131,9 +131,9 @@
     <section class="panel" *ngIf="batch as b">
       <div class="section-head"><div><h2>Lot n° {{b.id}} · {{b.file_name}}</h2><p>{{b.row_count}} résultat(s) · {{b.imported_at|date:'dd/MM/yyyy HH:mm'}} · {{b.imported_by}}</p></div><button class="btn secondary compact" [disabled]="busy||loading" (click)="batch=null;batchRows=null;events=null;selectedRevision=null;history=null">Fermer</button></div>
       <div class="actions" *ngIf="batchSummary as summary;else outsidePage">
-        <button class="btn secondary" [disabled]="!canAction(summary,'restore')" (click)="act(summary,'restore')"><i class="bi bi-arrow-counterclockwise"></i> Restaurer en brouillon</button>
-        <button class="btn danger-btn" [disabled]="!canAction(summary,'unpublish')" (click)="act(summary,'unpublish')">Retirer la publication</button>
-        <button class="btn primary" [disabled]="!canAction(summary,'publish')" (click)="act(summary,'publish')"><i class="bi bi-send-check"></i> Publier aux parents</button>
+        <button *ngIf="canManage" class="btn secondary" [disabled]="!canAction(summary,'restore')" (click)="act(summary,'restore')"><i class="bi bi-arrow-counterclockwise"></i> Restaurer en brouillon</button>
+        <button *ngIf="canPublish" class="btn danger-btn" [disabled]="!canAction(summary,'unpublish')" (click)="act(summary,'unpublish')">Retirer la publication</button>
+        <button *ngIf="canPublish" class="btn primary" [disabled]="!canAction(summary,'publish')" (click)="act(summary,'publish')"><i class="bi bi-send-check"></i> Publier aux parents</button>
       </div>
       <ng-template #outsidePage><p class="hint">Pour agir sur ce lot, sélectionnez-le dans sa page de la liste des lots.</p></ng-template>
       <ng-container *ngIf="batchRows as p">

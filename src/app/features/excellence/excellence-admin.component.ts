@@ -1,3 +1,5 @@
+import { AuthService } from '../../core/config/auth/services/auth.service';
+import { hasAdministrativePermission, canAccessExcellence } from '../../core/admin-module-access';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -42,7 +44,20 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
   private request=0;
   private questionRequest=0;
   private alive=true;
-  readonly tabs=TABS;
+  private auth=inject(AuthService);
+  canOpen(tab:Tab){return canAccessExcellence(this.auth,tab);}
+  get tabs(){return TABS.filter(t=>this.canOpen(t.key));}
+  get canReadCampaign(){return hasAdministrativePermission(this.auth,'EXCELLENCE_CAMPAGNES_CONSULTER','EXCELLENCE_CAMPAGNES_GERER');}
+  get canManageCampaign(){return hasAdministrativePermission(this.auth,'EXCELLENCE_CAMPAGNES_GERER');}
+  get canReadYears(){return this.auth.hasRole('ADMIN')||this.auth.hasPermission('ANNEE_SCOLAIRE_CONSULTER');}
+  get canCreateCampaign(){return this.canManageCampaign&&this.canReadYears;}
+  get canReadSurveyCode(){return this.canReadCampaign||hasAdministrativePermission(this.auth,'EXCELLENCE_CODE_ENQUETE_CONSULTER','EXCELLENCE_CODE_ENQUETE_GERER');}
+  get canManageSurveyCode(){return hasAdministrativePermission(this.auth,'EXCELLENCE_CODE_ENQUETE_GERER');}
+  get canManageCandidates(){return hasAdministrativePermission(this.auth,'EXCELLENCE_CANDIDATS_GERER');}
+  get canManageVoteCodes(){return hasAdministrativePermission(this.auth,'EXCELLENCE_CODES_VOTE_GERER');}
+  get canIssueVote(){return this.canIssue&&this.canManageVoteCodes;}
+  get canExportDiploma(){return hasAdministrativePermission(this.auth,'EXCELLENCE_DIPLOMES_EXPORTER');}
+  get canViewParticipation(){return this.canOpen('participation');}
   readonly cycles=CYCLES.filter(c=>c.code!=='ALL');
   readonly scopes=CYCLES;
   readonly serviceLabels=SERVICE_LABELS;
@@ -106,7 +121,7 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
   get studentRanksFiltered(){const q=this.rankSearch.trim().toLocaleLowerCase();return this.voteResults.ranking.filter(t=>(!this.filterCycle||t.cycle_code===this.filterCycle)&&(!q||[t.last_name,t.first_name,t.class_name].join(' ').toLocaleLowerCase().includes(q)));}
   get selectedCount(){return this.winnerGroups.reduce((sum,g)=>sum+POSITIONS.filter(p=>!!this.selectedWinners[placeKey(g,p)]).length,0);}
   get canPublish(){
-    return this.ended&&this.selectedCount>0&&this.winnerGroups.every(g=>POSITIONS.every(p=>{
+    return hasAdministrativePermission(this.auth,'EXCELLENCE_RESULTATS_PUBLIER')&&this.ended&&this.selectedCount>0&&this.winnerGroups.every(g=>POSITIONS.every(p=>{
       const key=placeKey(g,p),id=this.selectedWinners[key];
       return !id||(!!this.consent[key]&&availableOptions(g,p,this.selectedWinners).some(o=>o.id===id));
     }));
@@ -138,7 +153,7 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
       this.resetFilters();
       if(this.loaded)void this.loadTab();
     });
-    try{this.years=await firstValueFrom(this.yearsApi.getAll());}
+    try{if(this.canReadYears)this.years=await firstValueFrom(this.yearsApi.getAll());}
     catch{this.error='Impossible de charger les années scolaires.';}
     await this.loadCampaigns();
   }
@@ -169,12 +184,12 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
       :this.defaultConfig(this.years.find(y=>y.currentYear)?.id??this.years.find(y=>y.status==='ACTIVE')?.id??this.years[0]?.id??null);
   }
   async selectCampaign(id:number|null){
-    if(this.busy)return;
+    if(this.busy||(id===null&&!this.canCreateCampaign))return;
     this.selectedId=id;this.error='';this.success='';this.issued=[];this.rosterFile=null;this.selectedWinners={};this.consent={};
     this.resetFilters();this.setConfig();this.saveCampaignId();
     await this.loadTab();
   }
-  newCampaign(){void this.selectCampaign(null);}
+  newCampaign(){if(!this.canCreateCampaign)return;void this.selectCampaign(null);}
   private clearData(){
     this.surveyCodeStatus=null;this.newSurveyCode='';
     this.classes=[];this.stats=null;this.comments=emptyPage<Comment>();this.candidatePage=emptyPage<Candidate>();this.teacherChoices=[];this.teacherRanks=[];
@@ -184,10 +199,11 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
     const id=this.selectedId,tab=this.tab,req=++this.request;
     this.questionRequest++;this.questionsLoading=false;
     this.clearData();this.loading=!!id;this.error='';
+    if(!this.canOpen(tab)){this.loading=false;this.error='Accès non autorisé.';return;}
     if(!id)return;
     try{
       switch(tab){
-        case 'campagne':{const [rows,codeStatus]=await Promise.all([firstValueFrom(this.api.classes(id)),firstValueFrom(this.api.surveyCodeStatus(id))]);if(this.current(req)){this.classes=rows;this.surveyCodeStatus=codeStatus;}break;}
+        case 'campagne':{const [rows,codeStatus]=await Promise.all([this.canReadCampaign?firstValueFrom(this.api.classes(id)):Promise.resolve([] as SchoolClass[]),this.canReadSurveyCode?firstValueFrom(this.api.surveyCodeStatus(id)):Promise.resolve(null)]);if(this.current(req)){this.classes=rows;this.surveyCodeStatus=codeStatus;}break;}
         case 'statistiques':
         case 'commentaires':{
           // The dedicated dashboard owns its filters, pagination and request lifecycle.
@@ -242,7 +258,7 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
       };
       for(const key of Object.keys(messages))if(reason.includes(key))return messages[key];
       if(err.status===0)return 'Connexion au serveur impossible. Réessayez.';
-      if(err.status===403)return 'Accès refusé. Cette fonctionnalité est réservée à l’administrateur.';
+      if(err.status===403)return 'Accès refusé. Votre profil ne dispose pas du droit nécessaire.';
       if(err.status===409)return 'Action impossible dans l’état actuel de la campagne. Vérifiez les doublons, les dates et les codes.';
       if(err.status===400)return 'Données invalides. Vérifiez les champs ou le format du fichier.';
       return 'Erreur serveur ('+err.status+'). L’opération n’a pas pu être confirmée.';
@@ -250,7 +266,7 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
     return err instanceof Error?err.message:'Une erreur est survenue.';
   }
   async saveConfig(){
-    if(this.busy||!this.config.schoolYearId)return;
+    if(!this.canManageCampaign||(!this.selectedId&&!this.canCreateCampaign)||this.busy||!this.config.schoolYearId)return;
     const c=this.config;
     if(!c.titleFr.trim()||!c.titleAr.trim()||!c.opensAt||!c.closesAt||!c.resultsAt||!Number.isInteger(c.term)||c.term<1||c.term>3||
       !Number.isInteger(c.minRatings)||c.minRatings<5||c.minRatings>100||c.opensAt>=c.closesAt||c.closesAt>c.resultsAt){
@@ -263,11 +279,11 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
       this.success='Campagne enregistrée.';
     });
   }
-  async refreshClasses(){
+  async refreshClasses(){if(!this.canManageCampaign)return;
     const id=this.selectedId;if(!id||!this.isDraft||!window.confirm('Actualiser les classes, matières et affectations de la campagne ?'))return;
     await this.mutate(async()=>{const r=await firstValueFrom(this.api.refreshClasses(id));await this.loadTab();this.success=r.classes+' classes et '+r.questions+' questions actualisées.';});
   }
-  async previewQuestions(classId:number){
+  async previewQuestions(classId:number){if(!this.canReadCampaign)return;
     const id=this.selectedId;if(!id)return;
     this.previewClassId=classId;this.classQuestions=[];this.questionsLoading=true;this.error='';
     const req=++this.questionRequest;
@@ -275,13 +291,13 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
     catch(err){if(req===this.questionRequest)this.error=this.errorMessage(err);}
     finally{if(req===this.questionRequest)this.questionsLoading=false;}
   }
-  async openCampaign(){
+  async openCampaign(){if(!this.canManageCampaign)return;
     const id=this.selectedId;if(!id||!this.isDraft||this.busy)return;
     if(!this.surveyCodeStatus?.configured){this.error='Générez d’abord le code collectif d’accès à l’enquête.';return;}
     if(!window.confirm('Ouvrir la campagne ? Les classes et les candidats ne pourront plus être modifiés. Les questionnaires seront disponibles à l’heure prévue.'))return;
     await this.mutate(async()=>{await firstValueFrom(this.api.open(id));await this.loadCampaigns(id);this.success='Campagne ouverte (selon les dates configurées).';});
   }
-  async generateSurveyCode(){
+  async generateSurveyCode(){if(!this.canManageSurveyCode)return;
     const id=this.selectedId;
     if(!id||!this.canIssue||this.busy||!this.surveyCodeStatus)return;
     const rotating=this.surveyCodeStatus.configured;
@@ -298,7 +314,7 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
       }
     });
   }
-  async revokeSurveyCode(){
+  async revokeSurveyCode(){if(!this.canManageSurveyCode)return;
     const id=this.selectedId;
     if(!id||!this.canIssue||this.busy||!this.surveyCodeStatus?.configured||!window.confirm('Révoquer le code collectif ? Les nouveaux accès et les accès en cours seront bloqués.'))return;
     this.newSurveyCode='';
@@ -310,17 +326,17 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
       }
     });
   }
-  async copySurveyMessage(){
+  async copySurveyMessage(){if(!this.canManageSurveyCode)return;
     if(!this.newSurveyCode||this.busy)return;
     try{await navigator.clipboard.writeText(this.surveyShareMessage);this.success='Message copié. Collez-le dans votre groupe WhatsApp.';}
     catch{this.error='Copie automatique indisponible. Sélectionnez le texte du message puis copiez-le.';}
   }
-  async closeCampaign(){
+  async closeCampaign(){if(!this.canManageCampaign)return;
     const id=this.selectedId;if(!id||!window.confirm('Clôturer définitivement les réponses et le vote maintenant ?'))return;
     await this.mutate(async()=>{await firstValueFrom(this.api.close(id));await this.loadCampaigns(id);this.success='Campagne clôturée.';});
   }
-  pickRoster(event:Event){this.rosterFile=(event.target as HTMLInputElement).files?.[0]??null;}
-  async importRoster(input:HTMLInputElement){
+  pickRoster(event:Event){if(!this.canManageCandidates)return;this.rosterFile=(event.target as HTMLInputElement).files?.[0]??null;}
+  async importRoster(input:HTMLInputElement){if(!this.canManageCandidates)return;
     const id=this.selectedId,file=this.rosterFile;if(!id||!file||!this.isDraft)return;
     await this.mutate(async()=>{
       const content=await file.text();
@@ -330,7 +346,7 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
       await this.loadTab();this.success=result.inserted+' élèves importés, '+result.skipped+' lignes déjà présentes, '+result.pendingReview+' lignes à vérifier.';
     });
   }
-  async reviewCandidate(c:Candidate,active:boolean){
+  async reviewCandidate(c:Candidate,active:boolean){if(!this.canManageCandidates)return;
     const id=this.selectedId;if(!id||!this.isDraft)return;
     await this.mutate(async()=>{
       await firstValueFrom(this.api.review(id,c.id,active));
@@ -349,8 +365,8 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
     }
     return Array.from(map.values());
   }
-  selectAllVisible(selected:boolean){for(const t of this.teachersFiltered)if(!t.voter)t.selected=selected;}
-  async issueCodes(teachers:TeacherChoice[],replaceExisting=false){
+  selectAllVisible(selected:boolean){if(!this.canIssueVote)return;for(const t of this.teachersFiltered)if(!t.voter)t.selected=selected;}
+  async issueCodes(teachers:TeacherChoice[],replaceExisting=false){if(!this.canIssueVote)return;
     const id=this.selectedId;if(!id||!teachers.length||!this.canIssue)return;
     if(teachers.length>100){this.error='Sélectionnez 100 enseignants maximum par lot.';return;}
     if(replaceExisting&&!window.confirm('Remplacer ce code ? L’ancien code deviendra immédiatement inutilisable.'))return;
@@ -360,12 +376,12 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
       await this.loadTab();this.success=codes.length+' code(s) généré(s). Conservez-les avant de quitter cette page.';
     });
   }
-  async revoke(t:TeacherChoice){
+  async revoke(t:TeacherChoice){if(!this.canIssueVote)return;
     const id=this.selectedId;if(!id||!t.voter||t.voter.used||!window.confirm('Révoquer ce code de vote ?'))return;
     await this.mutate(async()=>{await firstValueFrom(this.api.revoke(id,t.teacherId));this.issued=this.issued.filter(c=>c.teacherId!==t.teacherId);await this.loadTab();this.success='Code révoqué.';});
   }
   async copyCode(code:string){try{await navigator.clipboard.writeText(code);this.success='Code copié.';}catch{this.error='Impossible de copier automatiquement. Sélectionnez le code affiché.';}}
-  downloadCodes(){
+  downloadCodes(){if(!this.canManageVoteCodes)return;
     if(!this.issued.length)return;
     const text='Nom\tPrénom\tCycle\tCode\n'+this.issued.map(c=>[c.lastName,c.firstName,cycleName(c.cycleCode),c.code].join('\t')).join('\n');
     this.download(new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'}),'codes-vote-campagne-'+this.selectedId+'.txt');
@@ -404,7 +420,7 @@ export class ExcellenceAdminComponent implements OnInit,OnDestroy {
     }
     await this.mutate(async()=>{await firstValueFrom(this.api.publish(id,selections));await this.loadCampaigns(id);this.success='Podiums validés. La publication publique respecte la date prévue.';});
   }
-  async certificate(w:Winner,language:Language){
+  async certificate(w:Winner,language:Language){if(!this.canExportDiploma)return;
     const id=this.selectedId;if(!id)return;
     const position=podiumPosition(w);
     await this.mutate(async()=>{const blob=await firstValueFrom(this.api.certificate(id,w.kind,w.cycle_code,language,position));this.download(blob,'distinction-'+w.kind.toLowerCase()+'-'+w.cycle_code+'-place-'+position+'-'+language+'.pdf');});

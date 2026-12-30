@@ -1,3 +1,5 @@
+import { AuthService } from '../../core/config/auth/services/auth.service';
+import { hasAdministrativePermission, canExportSurvey } from '../../core/admin-module-access';
 import { Component, Input, OnChanges, OnDestroy, SimpleChanges, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -29,6 +31,9 @@ export class ExcellenceSurveyDashboardComponent implements OnChanges,OnDestroy {
   @Input() mode:'analysis'|'comments'='analysis';
   @Input() refreshKey=0;
   private api=inject(ExcellenceService);
+  private auth=inject(AuthService);
+  get mayExport(){return canExportSurvey(this.auth,this.mode);}
+  get canViewParticipation(){return hasAdministrativePermission(this.auth,'EXCELLENCE_PARTICIPATION_CONSULTER');}
   private referencesRequest?:Subscription;
   private dataRequest?:Subscription;
   private voteRequest?:Subscription;
@@ -81,7 +86,7 @@ export class ExcellenceSurveyDashboardComponent implements OnChanges,OnDestroy {
         if(generation!==this.referencesGeneration)return;
         this.references=r;this.referenceBusy=false;
         this.sanitizeFilters();this.apply();
-        if(this.mode==='analysis')this.loadVote();
+        if(this.mode==='analysis'&&this.canViewParticipation)this.loadVote();
       },
       error:()=>{if(generation!==this.referencesGeneration)return;this.referenceBusy=false;this.referenceError='Impossible de charger les filtres de la campagne. Vérifiez que le nouveau backend est déployé, puis réessayez.';}
     });
@@ -171,7 +176,7 @@ export class ExcellenceSurveyDashboardComponent implements OnChanges,OnDestroy {
     this.exporting=false;this.exportError='';
   }
   get canExport(){
-    return !!this.references&&!this.referenceBusy&&!this.referenceError&&!this.busy&&!this.error&&!this.pendingFilters&&!this.exporting
+    return this.mayExport&&!!this.references&&!this.referenceBusy&&!this.referenceError&&!this.busy&&!this.error&&!this.pendingFilters&&!this.exporting
       &&(this.mode==='comments'||this.analysis!==null);
   }
   exportPdf(){

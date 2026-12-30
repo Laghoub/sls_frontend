@@ -24,7 +24,7 @@
   </section>
   <div class="export-row" *ngIf="references&&!referenceError">
     <div class="applied"><i class="bi bi-check2-circle"></i> <strong>Périmètre affiché :</strong> {{appliedLabel}}</div>
-    <div class="export-action">
+    <div class="export-action" *ngIf="mayExport">
       <button type="button" class="primary pdf-export" (click)="exportPdf()" [disabled]="!canExport">
         <i class="bi bi-file-earmark-pdf"></i>
         {{exporting?'Préparation du PDF…':mode==='analysis'?'Exporter les statistiques (PDF)':'Exporter les commentaires (PDF)'}}
@@ -96,7 +96,7 @@
         <p class="method"><i class="bi bi-shield-check"></i> Les moyennes donnent le même poids à chaque formulaire noté. Les résultats des groupes comptant moins de {{a.minimumResponses}} réponses sont masqués. Les formulaires reçus ne représentent pas un taux de participation de la totalité des élèves inscrits.</p>
       </section>
     </ng-container>
-    <section class="sheet vote-sheet">
+    <section class="sheet vote-sheet" *ngIf="canViewParticipation">
       <div class="section-head"><div><h2>Participation au vote des enseignants</h2><p>Toute la campagne, indépendamment des filtres de satisfaction.</p></div><a class="secondary" routerLink="/enquetes-distinctions/participation"><i class="bi bi-people"></i> Suivi nominatif</a></div>
       <p *ngIf="voteLoading">Chargement…</p><p *ngIf="voteUnavailable">Suivi indisponible ici. Consultez la rubrique Participation enseignants.</p>
       <div class="vote-grid" *ngIf="vote as v"><div><small>Éligibles</small><strong>{{v.eligible_teachers}}</strong></div><div><small>Ont voté</small><strong>{{v.voted}}</strong></div><div><small>N’ont pas voté</small><strong>{{v.not_voted}}</strong></div><div><small>Participation</small><strong>{{v.participation_percent|number:'1.0-1'}} %</strong></div></div>

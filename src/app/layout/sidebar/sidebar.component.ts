@@ -1,3 +1,4 @@
+import { administrativeRouteAccess } from '../../core/admin-module-access';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, inject, Input, Output } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
@@ -366,10 +367,11 @@ export class SidebarComponent {
   }
 
   hasAccess(item: SidebarItem): boolean {
-    if (item.label === 'Numérisation et bulletins' || item.route?.startsWith('/numerisation/')) return this.auth.hasRole('ADMIN');
-    if (item.label === 'Enquêtes et distinctions' || item.route?.startsWith('/enquetes-distinctions/')) return this.auth.hasRole('ADMIN');
+    if (item.route) {
+      const access = administrativeRouteAccess(this.auth, item.route);
+      if (access !== null) return access;
+    }
     if (item.route === '/my-space/excellence-vote') return this.auth.hasRole('ENSEIGNANT');
-    if (item.route === '/pedagogy/online-quiz-results') return this.auth.hasRole('ADMIN');
     // Garde-fou : l'administrateur global doit toujours pouvoir revenir
     // à la gestion des profils et droits afin d'éviter un verrouillage
     // accidentel de l'administration. Tous les autres menus restent

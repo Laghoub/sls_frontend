@@ -1,3 +1,5 @@
+import { AuthService } from '../../core/config/auth/services/auth.service';
+import { hasAdministrativePermission, canAccessDigitization } from '../../core/admin-module-access';
 import { BulletinAdminComponent } from './bulletin-admin.component';
 import { RegularizationComponent } from './regularization.component';
 import { CommonModule } from '@angular/common';
@@ -53,7 +55,13 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
   private yearsReady = false;
   private pendingReload = false;
 
-  readonly tabs = TABS;
+  private readonly auth = inject(AuthService);
+  canOpen(section: string) { return canAccessDigitization(this.auth, section); }
+  get tabs() { return TABS.filter(t => this.canOpen(t.key)); }
+  get canImportRoster() { return hasAdministrativePermission(this.auth, 'NUMERISATION_IMPORTER'); }
+  get canMapClasses() { return hasAdministrativePermission(this.auth, 'NUMERISATION_CLASSES_GERER'); }
+  get canMapStudents() { return hasAdministrativePermission(this.auth, 'NUMERISATION_ELEVES_GERER'); }
+  get canMapSubjects() { return hasAdministrativePermission(this.auth, 'NUMERISATION_MATIERES_GERER'); }
   readonly pageSize = 15;
   readonly status = STATUS;
   tab: Tab = 'importations';
@@ -120,16 +128,17 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
   get shownProvisional() { return this.slice(this.provisionalRows, this.provisionalPage); }
   get chosenCandidate() { return this.candidateRows.find(c => c.id === this.candidateId); }
   get chosenProvisional() { return this.provisionalRows.find(r => r.id === this.provisionalId); }
-  get canImport() { return !this.disabled && !!this.file && this.preview?.schoolYearId === this.yearId; }
+  get canImport() { return this.canImportRoster && !this.disabled && !!this.file && this.preview?.schoolYearId === this.yearId; }
   get canConfirmCandidate() {
     const c = this.chosenCandidate;
-    return !this.disabled && !this.detailLoading && !!this.selectedStudent && !!c
+    return this.canMapStudents && !this.disabled && !this.detailLoading && !!this.selectedStudent && !!c
       && this.selectedStudent.student_id === null && !this.candidateConflict(c);
   }
 
   async ngOnInit() {
     this.routeSub = this.route.paramMap.subscribe(params => {
-      const next = TABS.find(t => t.key === params.get('section'))?.key ?? 'importations';
+      const next = TABS.find(t => t.key === params.get('section'))?.key;
+      if (!next || !this.canOpen(next)) { void this.router.navigate(['/access-denied']); return; }
       if (next === this.tab) return;
       this.tab = next;
       this.closeDetail();
@@ -141,6 +150,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
   private async loadYears() {
     this.loading = true;
     this.error = '';
+    if (!this.auth.hasRole('ADMIN') && !this.auth.hasPermission('ANNEE_SCOLAIRE_CONSULTER')) { this.loading=false; this.error='Le droit Consulter les années scolaires est nécessaire pour cet écran.'; return; }
     try {
       this.years = (await firstValueFrom(this.yearsApi.getAll())).sort((a, b) => b.startDate.localeCompare(a.startDate));
       if (!this.alive) return;
@@ -190,7 +200,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
   }
 
   async openGroup(g: ExternalClass, tab: 'eleves' | 'matieres') {
-    if (this.disabled) return;
+    if (this.disabled || !this.canOpen(tab)) return;
     this.groupId = g.id;
     this.studentPage = this.subjectPage = 0;
     this.closeDetail();
@@ -206,6 +216,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
     this.ready = false;
     this.error = '';
     const year = this.yearId;
+    if (!this.canOpen(this.tab)) { this.loading=false; this.error='Accès non autorisé.'; return; }
     if (year === null) { this.loading = false; return; }
     try {
       const [groups, internal] = await Promise.all([
@@ -295,7 +306,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
     await this.reload();
   }
 
-  chooseFile(event: Event) {
+  chooseFile(event: Event) {if(!this.canImportRoster)return;
     if (!(event.target instanceof HTMLInputElement) || this.disabled) return;
     const next = event.target.files?.[0] ?? null;
     event.target.value = '';
@@ -320,7 +331,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
     this.fileVersion++;
   }
 
-  async analyzeFile() {
+  async analyzeFile() {if(!this.canImportRoster)return;
     if (this.disabled || this.yearId === null || !this.file) return;
     const year = this.yearId, file = this.file, version = this.fileVersion;
     this.busy = true;
@@ -352,7 +363,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
     });
   }
 
-  async saveClass(g: ExternalClass, remove = false) {
+  async saveClass(g: ExternalClass, remove = false) {if(!this.canMapClasses)return;
     if (this.disabled) return;
     const chosen = remove ? null : this.classDrafts[g.id];
     if (chosen === undefined || chosen === g.class_group_id || (!remove && chosen === null)) return;
@@ -382,7 +393,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
     this.detailError = '';
   }
 
-  async openCandidate(r: RosterStudent) {
+  async openCandidate(r: RosterStudent) {if(!this.canMapStudents)return;
     if (this.disabled || r.class_group_id === null || r.student_id !== null) return;
     this.closeDetail();
     this.selectedStudent = r;
@@ -391,7 +402,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
     await this.searchCandidates();
   }
 
-  async searchCandidates() {
+  async searchCandidates() {if(!this.canMapStudents)return;
     if (this.disabled || !this.selectedStudent || this.detailMode !== 'associate') return;
     const token = ++this.detailRequest, id = this.selectedStudent.id;
     this.detailLoading = true;
@@ -424,7 +435,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
     });
   }
 
-  async unlink(r: RosterStudent) {
+  async unlink(r: RosterStudent) {if(!this.canMapStudents)return;
     if (this.disabled || r.student_id === null) return;
     if (!window.confirm('Retirer le lien de « ' + r.last_name_ar + ' ' + r.first_name_ar + ' » pour TOUTES les années scolaires ? Le dossier élève et les matricules sont conservés.')) return;
     await this.mutate(async () => {
@@ -433,7 +444,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
     });
   }
 
-  async openReconcile(r: RosterStudent) {
+  async openReconcile(r: RosterStudent) {if(!this.canMapStudents)return;
     if (this.disabled || !r.official_number) return;
     this.closeDetail();
     this.detailMode = 'reconcile';
@@ -466,7 +477,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
       || (!!r.birth_date && !!p.birth_date && r.birth_date !== p.birth_date));
   }
 
-  async confirmReconcile() {
+  async confirmReconcile() {if(!this.canMapStudents)return;
     const r = this.selectedStudent, p = this.chosenProvisional;
     if (this.disabled || this.detailLoading || !r?.official_number || !p || this.provisionalConflict(p)) return;
     if (!window.confirm('Confirmer que ces deux lignes correspondent au même élève ? La ligne provisoire sera regroupée avec le matricule officiel. Aucun dossier élève interne ne sera supprimé.')) return;
@@ -482,7 +493,7 @@ export class DigitizationAdminComponent implements OnInit, OnDestroy {
     }, 0);
   }
 
-  async saveSubject(ref: SubjectReference, remove = false) {
+  async saveSubject(ref: SubjectReference, remove = false) {if(!this.canMapSubjects)return;
     if (this.disabled) return;
     const id = remove ? null : this.subjectDrafts[ref.id];
     if (id === undefined || id === ref.teaching_assignment_id || (!remove && id === null)) return;

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { administrativeLandingGuard } from './core/guards/administrative-landing.guard';
 
 import { authGuard } from './core/guards/auth.guard';
 import { changePasswordGuard } from './core/guards/change-password.guard';
@@ -71,10 +72,10 @@ export const routes: Routes = [
       ),
 
     children: [
-      { path: 'numerisation', pathMatch: 'full', redirectTo: 'numerisation/importations' },
+      { path: 'numerisation', pathMatch: 'full', canActivate: [administrativeLandingGuard], loadComponent: () => import('./features/digitization/digitization-admin.component').then(m => m.DigitizationAdminComponent) },
       { path: 'numerisation/notes', loadComponent: () => import('./features/digitization/official-grades-admin.component').then(m => m.OfficialGradesAdminComponent) },
       { path: 'numerisation/:section', loadComponent: () => import('./features/digitization/digitization-admin.component').then(m => m.DigitizationAdminComponent) },
-      { path: 'enquetes-distinctions', pathMatch: 'full', redirectTo: 'enquetes-distinctions/campagne' },
+      { path: 'enquetes-distinctions', pathMatch: 'full', canActivate: [administrativeLandingGuard], loadComponent: () => import('./features/excellence/excellence-admin.component').then(m => m.ExcellenceAdminComponent) },
       { path: 'enquetes-distinctions/:section', loadComponent: () => import('./features/excellence/excellence-admin.component').then(m => m.ExcellenceAdminComponent) },
       { path: 'pedagogy/online-quiz-results', loadComponent: () => import('./features/temporary-quiz/temporary-quiz-admin.component').then(m => m.TemporaryQuizAdminComponent) },
       { path: 'canteen', loadComponent: () => import('./features/canteen/canteen-admin.component').then(m => m.CanteenAdminComponent) },

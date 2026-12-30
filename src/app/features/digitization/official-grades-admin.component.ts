@@ -1,3 +1,5 @@
+import { AuthService } from '../../core/config/auth/services/auth.service';
+import { hasAdministrativePermission, canAccessDigitization } from '../../core/admin-module-access';
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -16,6 +18,12 @@ type Tab = 'import'|'results'|'batches'|'pending';
 @Component({selector:'app-official-grades-admin',standalone:true,imports:[CommonModule,FormsModule,RouterLink],
   templateUrl:'./official-grades-admin.component.html',styleUrl:'./official-grades-admin.component.scss'})
 export class OfficialGradesAdminComponent implements OnInit, OnDestroy {
+  private auth=inject(AuthService);
+  get canManage(){return hasAdministrativePermission(this.auth,'NUMERISATION_NOTES_GERER');}
+  get canPublish(){return hasAdministrativePermission(this.auth,'NUMERISATION_NOTES_PUBLIER');}
+  get canPending(){return hasAdministrativePermission(this.auth,'NUMERISATION_NOTES_CONSULTER','NUMERISATION_NOTES_GERER');}
+  canOpen(section:string){return canAccessDigitization(this.auth,section);}
+  canTab(t:Tab){return t==='import'?this.canManage:t==='pending'?this.canPending:this.canOpen('notes');}
   private api=inject(OfficialGradesService);
   private digitization=inject(DigitizationService);
   private yearApi=inject(SchoolYearService);
@@ -41,12 +49,14 @@ export class OfficialGradesAdminComponent implements OnInit, OnDestroy {
     finally{if(this.valid(n))this.loading=false;}
   }
   async ngOnInit(){
+    if(!this.canTab(this.tab))this.tab='results';
+    if(!this.auth.hasRole('ADMIN')&&!this.auth.hasPermission('ANNEE_SCOLAIRE_CONSULTER')){this.error='Le droit Consulter les années scolaires est nécessaire pour cet écran.';return;}
     await this.read(async n=>{
       const years=await firstValueFrom(this.yearApi.getAll());
       if(!this.valid(n))return;
       this.years=[...years].sort((a,b)=>b.startDate.localeCompare(a.startDate));
       this.yearId=(this.years.find(y=>y.currentYear)||this.years.find(y=>y.status==='ACTIVE')||this.years[0])?.id??null;
-      if(this.yearId!==null){const classes=await firstValueFrom(this.digitization.internalClasses(this.yearId));if(this.valid(n))this.classes=classes;}
+      if(this.yearId!==null){const classes=await firstValueFrom(this.digitization.internalClasses(this.yearId));if(this.valid(n)){this.classes=classes;await this.fetchTab(n);}}
     },'Impossible de charger les années scolaires ou les classes.');
   }
   ngOnDestroy(){this.destroyed=true;++this.serial;}
@@ -57,7 +67,7 @@ export class OfficialGradesAdminComponent implements OnInit, OnDestroy {
     await this.read(async n=>{if(this.yearId===null)return;const classes=await firstValueFrom(this.digitization.internalClasses(this.yearId));if(!this.valid(n))return;this.classes=classes;await this.fetchTab(n);},'Impossible de charger cette année.');
   }
   async setTab(t:Tab){
-    if(this.busy)return;this.tab=t;this.success='';this.resetDetail();this.clearPending();await this.refresh();
+    if(this.busy||!this.canTab(t))return;this.tab=t;this.success='';this.resetDetail();this.clearPending();await this.refresh();
   }
   async refresh(){
     if(this.busy)return;
@@ -79,12 +89,13 @@ export class OfficialGradesAdminComponent implements OnInit, OnDestroy {
     if(this.tab==='batches'){const r=await firstValueFrom(this.api.batches(year));if(this.valid(n))this.batches=r;}
   }
   private async loadSubjects(n:number){
+    if(!this.auth.hasRole('ADMIN')&&!this.auth.hasPermission('MATIERE_CONSULTER')&&!this.auth.hasPermission('ENSEIGNANT_CONSULTER')){this.subjects=[];this.subjectId=null;this.subjectError=true;return;}
     try{const r=await firstValueFrom(this.hr.subjects(true));if(this.valid(n)){this.subjects=r;this.subjectError=false;}}catch{if(this.valid(n)){this.subjects=[];this.subjectId=null;this.subjectError=true;}}
   }
   private async loadFilters(n:number){
     const y=this.yearId;if(y===null)return;const [classes]=await Promise.all([firstValueFrom(this.digitization.internalClasses(y)),this.loadSubjects(n)]);if(this.valid(n))this.classes=classes;
   }
-  chooseFile(event:Event){
+  chooseFile(event:Event){if(!this.canManage)return;
     const input=event.target as HTMLInputElement;const file=input.files?.[0]??null;input.value='';
     if(this.busy)return;++this.serial;this.loading=false;this.file=null;this.resetPreview();this.error='';this.success='';
     if(!file)return;
@@ -92,12 +103,12 @@ export class OfficialGradesAdminComponent implements OnInit, OnDestroy {
     this.file=file;
   }
   removeFile(){if(this.busy)return;++this.serial;this.loading=false;this.file=null;this.resetPreview();this.error='';this.success='';}
-  async analyze(){
+  async analyze(){if(!this.canManage)return;
     if(!this.file||this.yearId===null||this.loading||this.busy)return;
     const f=this.file,y=this.yearId;this.resetPreview();this.success='';
     await this.read(async n=>{const p=await firstValueFrom(this.api.preview(y,f));if(this.valid(n)&&this.file===f&&this.yearId===y){this.preview=p;this.analyzedFile=f;}},'Analyse impossible. Vérifiez le fichier officiel.');
   }
-  get canImport(){return !this.busy&&!this.loading&&!!this.file&&this.file===this.analyzedFile&&!!this.preview?.canImport&&!!this.preview.previewToken&&this.preview.schoolYearId===this.yearId&&!this.preview.duplicateBatchId;}
+  get canImport(){return this.canManage&&!this.busy&&!this.loading&&!!this.file&&this.file===this.analyzedFile&&!!this.preview?.canImport&&!!this.preview.previewToken&&this.preview.schoolYearId===this.yearId&&!this.preview.duplicateBatchId;}
   get filteredPreview(){
     const q=this.search.trim().toLocaleLowerCase();
     return (this.preview?.rows||[]).filter(r=>(!this.changeFilter||r.change===this.changeFilter)&&(!q||[r.officialNumber,r.lastNameAr,r.firstNameAr,r.studentLastName,r.studentFirstName,r.classLabel,r.className,r.officialSubject,r.internalSubject].join(' ').toLocaleLowerCase().includes(q)));
@@ -110,7 +121,7 @@ export class OfficialGradesAdminComponent implements OnInit, OnDestroy {
     switch(kind){case 'preview':this.previewPage=page;this.selectedPreview=null;break;case 'teacher':this.teacherPage=page;break;case 'results':await this.resultPage(page);break;case 'batches':await this.batchPage(page);break;case 'rows':await this.detailPage('rows',page);break;case 'events':await this.detailPage('events',page);break;case 'history':await this.historyPage(page);break;}
   }
   pageCount(total:number){return Math.max(1,Math.ceil(total/this.size));}
-  async importFile(){
+  async importFile(){if(!this.canManage)return;
     const year=this.yearId,file=this.file,p=this.preview;
     if(!this.canImport||year===null||!file||!p?.previewToken)return;
     if(!window.confirm(p.blockedCount?'Conserver ce fichier en attente ? Les blocages devront être résolus avant intégration des notes.':'Importer '+p.rowCount+' résultat(s) officiel(s) en brouillon ? Les notes des enseignants et les notes déjà publiées aux parents restent inchangées.'))return;
@@ -142,8 +153,8 @@ export class OfficialGradesAdminComponent implements OnInit, OnDestroy {
     await this.read(async n=>{const p=await firstValueFrom(this.api.pendingPreview(row.id));if(this.valid(n))this.pendingPreview=p;},'Impossible de réanalyser ce fichier.');
   }
   get pendingRows(){return (this.pendingPreview?.rows??[]).slice(this.pendingRowPage*this.size,(this.pendingRowPage+1)*this.size);}
-  get canIntegratePending(){return !this.loading&&!this.busy&&!!this.selectedPending&&this.selectedPending.integrated_batch_id===null&&!!this.pendingPreview?.previewToken&&!this.pendingPreview.blockedCount&&this.pendingPreview.schoolYearId===this.yearId;}
-  async integratePending(){
+  get canIntegratePending(){return this.canManage&&!this.loading&&!this.busy&&!!this.selectedPending&&this.selectedPending.integrated_batch_id===null&&!!this.pendingPreview?.previewToken&&!this.pendingPreview.blockedCount&&this.pendingPreview.schoolYearId===this.yearId;}
+  async integratePending(){if(!this.canManage)return;
     const row=this.selectedPending,p=this.pendingPreview,y=this.yearId;
     if(!this.canIntegratePending||!row||!p?.previewToken||y===null)return;
     if(!window.confirm('Intégrer ce fichier en brouillon ? Les enseignants et les parents ne verront aucun changement avant publication des notes officielles.'))return;
@@ -180,7 +191,7 @@ export class OfficialGradesAdminComponent implements OnInit, OnDestroy {
     await this.read(async n=>{if(kind==='rows'){const r=await firstValueFrom(this.api.batchRows(id,page));if(this.valid(n))this.batchRows=r;}else{const r=await firstValueFrom(this.api.events(id,page));if(this.valid(n))this.events=r;}},'Impossible de charger le détail.');
   }
   get batchSummary(){return this.batches?.content.find(b=>b.id===this.batch?.id)??null;}
-  canAction(b:GradeBatchSummary,action:BatchAction){
+  canAction(b:GradeBatchSummary,action:BatchAction){if(action==='restore'?!this.canManage:!this.canPublish)return false;
     if(this.busy||this.loading)return false;
     if(action==='unpublish')return b.published_count>0;
     if(!b.row_count||b.valid_count!==b.row_count)return false;

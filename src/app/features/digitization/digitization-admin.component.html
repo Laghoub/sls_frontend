@@ -31,7 +31,7 @@
   <nav class="tabs" aria-label="Numérisation et bulletins">
     <a *ngFor="let t of tabs" [routerLink]="['/numerisation', t.key]" [class.active]="tab === t.key"
        [attr.aria-current]="tab === t.key ? 'page' : null"><i [class]="t.icon"></i>{{t.label}}</a>
-    <a routerLink="/numerisation/notes"><i class="bi bi-journal-check"></i>Notes officielles</a>
+    <a *ngIf="canOpen('notes')" routerLink="/numerisation/notes"><i class="bi bi-journal-check"></i>Notes officielles</a>
   </nav>
 
   <p class="message error" role="alert" *ngIf="error"><i class="bi bi-exclamation-circle"></i>{{error}}</p>
@@ -103,7 +103,7 @@
             <p *ngIf="result.duplicate">Compteurs de l’importation initiale :</p>
             <div class="receipt-chips"><span>{{result.import.new_count}} nouvelles lignes</span><span>{{result.import.enriched_count}} enrichies</span></div>
             <p *ngFor="let warning of result.warnings || []">{{warning}}</p>
-            <a class="btn secondary small" routerLink="/numerisation/classes">Associer les classes <i class="bi bi-arrow-right"></i></a>
+            <a *ngIf="canOpen('classes')" class="btn secondary small" routerLink="/numerisation/classes">Associer les classes <i class="bi bi-arrow-right"></i></a>
           </div>
         </div>
       </ng-container>
@@ -117,7 +117,7 @@
         <label>Rechercher une classe<input type="search" [(ngModel)]="classSearch" (ngModelChange)="classPage=0" [disabled]="busy" placeholder="Nom, filière ou code"></label>
         <label>État de l’association<select [(ngModel)]="classFilter" (ngModelChange)="classPage=0" [disabled]="busy"><option value="all">Toutes</option><option value="mapped">Associées</option><option value="unmapped">Non associées</option></select></label>
       </div>
-      <div class="empty" *ngIf="!groups.length">Aucune classe importée. <a routerLink="/numerisation/importations">Importer une liste</a></div>
+      <div class="empty" *ngIf="!groups.length">Aucune classe importée. <a *ngIf="canOpen('importations')" routerLink="/numerisation/importations">Importer une liste</a></div>
       <div class="empty" *ngIf="groups.length && !filteredClasses.length">Aucun groupe ne correspond à la recherche.</div>
       <div class="table-wrap" *ngIf="filteredClasses.length">
         <table><thead><tr><th>Classe officielle</th><th>Élèves / liens</th><th>Classe interne</th><th>État</th><th>Actions</th></tr></thead>
@@ -125,7 +125,7 @@
             <td><strong class="arabic" dir="auto">{{g.class_label}}</strong><small dir="auto">{{g.stream_label || '—'}}<span *ngIf="g.official_code"> · {{g.official_code}}</span></small></td>
             <td><strong>{{g.valid_associations}} / {{g.students}}</strong><div class="track mini"><div [style.width.%]="percent(g.valid_associations,g.students)"></div></div></td>
             <td class="select-cell">
-              <select [(ngModel)]="classDrafts[g.id]" [disabled]="disabled" [attr.aria-label]="'Classe interne de '+g.class_label">
+              <select [(ngModel)]="classDrafts[g.id]" [disabled]="disabled || !canMapClasses" [attr.aria-label]="'Classe interne de '+g.class_label">
                 <option [ngValue]="null">Sélectionner</option>
                 <option *ngFor="let c of internalClasses" [ngValue]="c.id">{{c.name}} · {{c.cycle}}</option>
               </select>
@@ -134,10 +134,10 @@
             <td><span class="badge" [class.good]="g.class_group_id !== null" [class.warning]="g.class_group_id === null">{{g.class_group_id !== null ? 'Associée' : 'À associer'}}</span></td>
             <td>
               <div class="row-actions">
-                <button class="btn small primary" type="button" (click)="saveClass(g)" [disabled]="disabled || classDrafts[g.id] == null || classDrafts[g.id] === g.class_group_id"><i class="bi bi-check2"></i> Enregistrer</button>
-                <button class="btn small danger" type="button" *ngIf="g.class_group_id !== null" (click)="saveClass(g,true)" [disabled]="disabled">Retirer</button>
-                <button class="btn small secondary" type="button" (click)="openGroup(g,'eleves')" [disabled]="disabled"><i class="bi bi-people"></i> Élèves</button>
-                <button class="btn small secondary" type="button" (click)="openGroup(g,'matieres')" [disabled]="disabled"><i class="bi bi-journal-check"></i> Matières</button>
+                <button *ngIf="canMapClasses" class="btn small primary" type="button" (click)="saveClass(g)" [disabled]="disabled || classDrafts[g.id] == null || classDrafts[g.id] === g.class_group_id"><i class="bi bi-check2"></i> Enregistrer</button>
+                <button class="btn small danger" type="button" *ngIf="canMapClasses && (g.class_group_id !== null)" (click)="saveClass(g,true)" [disabled]="disabled">Retirer</button>
+                <button *ngIf="canOpen('eleves')" class="btn small secondary" type="button" (click)="openGroup(g,'eleves')" [disabled]="disabled"><i class="bi bi-people"></i> Élèves</button>
+                <button *ngIf="canOpen('matieres')" class="btn small secondary" type="button" (click)="openGroup(g,'matieres')" [disabled]="disabled"><i class="bi bi-journal-check"></i> Matières</button>
               </div>
             </td>
           </tr></tbody>
@@ -157,7 +157,7 @@
       <div *ngIf="group as g" class="context-info">
         <span class="badge" [class.good]="g.class_group_id !== null" [class.warning]="g.class_group_id === null">{{g.internal_class_name || 'Classe interne non associée'}}</span>
         <span>{{g.valid_associations}} / {{g.students}} liens cohérents</span>
-        <a *ngIf="g.class_group_id === null" routerLink="/numerisation/classes">Associer la classe</a>
+        <a *ngIf="canOpen('classes') && (g.class_group_id === null)" routerLink="/numerisation/classes">Associer la classe</a>
       </div>
       <div class="empty" *ngIf="!groups.length">Importez d’abord une liste officielle.</div>
     </section>
@@ -178,10 +178,10 @@
             <td><ng-container *ngIf="r.student_id !== null; else noStudent"><strong>{{r.last_name_fr}} {{r.first_name_fr}}</strong><small>{{r.student_number}}</small></ng-container><ng-template #noStudent><span class="muted">—</span></ng-template></td>
             <td><span class="badge" [ngClass]="status[r.mapping_status]?.tone || 'neutral'">{{status[r.mapping_status]?.label || r.mapping_status}}</span></td>
             <td><div class="row-actions">
-              <button *ngIf="r.student_id === null" type="button" class="btn small primary" (click)="openCandidate(r)" [disabled]="disabled || r.class_group_id === null"><i class="bi bi-link-45deg"></i> Associer</button>
-              <a class="btn small secondary" routerLink="/numerisation/regularisation" *ngIf="r.mapping_status === 'PROVISIONAL_LINK'"><i class="bi bi-person-check"></i> Régulariser</a>
-              <button *ngIf="r.student_id !== null && r.mapping_status !== 'PROVISIONAL_LINK'" type="button" class="btn small danger" (click)="unlink(r)" [disabled]="disabled"><i class="bi bi-link"></i> Retirer le lien</button>
-              <button *ngIf="r.official_number" type="button" class="btn small secondary" (click)="openReconcile(r)" [disabled]="disabled" title="Rapprocher une ligne provisoire avec ce matricule"><i class="bi bi-intersect"></i> Rapprocher</button>
+              <button *ngIf="canMapStudents && (r.student_id === null)" type="button" class="btn small primary" (click)="openCandidate(r)" [disabled]="disabled || r.class_group_id === null"><i class="bi bi-link-45deg"></i> Associer</button>
+              <a class="btn small secondary" routerLink="/numerisation/regularisation" *ngIf="canOpen('regularisation') && (r.mapping_status === 'PROVISIONAL_LINK')"><i class="bi bi-person-check"></i> Régulariser</a>
+              <button *ngIf="canMapStudents && (r.student_id !== null && r.mapping_status !== 'PROVISIONAL_LINK')" type="button" class="btn small danger" (click)="unlink(r)" [disabled]="disabled"><i class="bi bi-link"></i> Retirer le lien</button>
+              <button *ngIf="canMapStudents && (r.official_number)" type="button" class="btn small secondary" (click)="openReconcile(r)" [disabled]="disabled" title="Rapprocher une ligne provisoire avec ce matricule"><i class="bi bi-intersect"></i> Rapprocher</button>
             </div></td>
           </tr></tbody>
         </table>
@@ -255,7 +255,7 @@
           <tbody><tr *ngFor="let r of shownSubjects; trackBy:trackId">
             <td><strong dir="auto" class="arabic">{{r.subject_label}}</strong></td><td>T{{r.term}}</td><td class="mono">{{r.official_subject_code}}</td>
             <td class="assignment-cell">
-              <select [(ngModel)]="subjectDrafts[r.id]" [disabled]="disabled || !assignments.length" [attr.aria-label]="'Affectation pour '+r.subject_label">
+              <select [(ngModel)]="subjectDrafts[r.id]" [disabled]="disabled || !canMapSubjects || !assignments.length" [attr.aria-label]="'Affectation pour '+r.subject_label">
                 <option [ngValue]="null">Sélectionner</option>
                 <option *ngFor="let a of assignments" [ngValue]="a.id">{{assignmentLabel(a)}}</option>
               </select>
@@ -263,8 +263,8 @@
             </td>
             <td><span class="badge" [class.good]="r.teaching_assignment_id !== null" [class.warning]="r.teaching_assignment_id === null">{{r.teaching_assignment_id !== null ? 'Associée' : 'À associer'}}</span></td>
             <td><div class="row-actions">
-              <button class="btn small primary" type="button" (click)="saveSubject(r)" [disabled]="disabled || subjectDrafts[r.id] == null || subjectDrafts[r.id] === r.teaching_assignment_id"><i class="bi bi-check2"></i> Enregistrer</button>
-              <button class="btn small danger" type="button" (click)="saveSubject(r,true)" [disabled]="disabled" *ngIf="r.teaching_assignment_id !== null">Retirer</button>
+              <button *ngIf="canMapSubjects" class="btn small primary" type="button" (click)="saveSubject(r)" [disabled]="disabled || subjectDrafts[r.id] == null || subjectDrafts[r.id] === r.teaching_assignment_id"><i class="bi bi-check2"></i> Enregistrer</button>
+              <button class="btn small danger" type="button" (click)="saveSubject(r,true)" [disabled]="disabled" *ngIf="canMapSubjects && (r.teaching_assignment_id !== null)">Retirer</button>
             </div></td>
           </tr></tbody>
         </table>

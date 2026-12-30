@@ -13,9 +13,11 @@ export class AccessManagementComponent implements OnInit {
  ngOnInit(){ this.reload(); }
  reload(){ this.loading=true; this.error=''; this.api.permissions().subscribe({next:p=>{this.permissions=p.filter(x=>x.active);this.api.roles().subscribe({next:r=>{this.roles=r;this.loading=false;if(this.selected){const x=r.find(v=>v.id===this.selected!.id);if(x)this.select(x);}},error:()=>{this.loading=false;this.error='Impossible de charger les profils.';}})},error:()=>{this.loading=false;this.error='Impossible de charger les permissions.';}}); }
  select(r:Role){this.selected=r;this.selectedCodes=new Set(r.permissions||[]);this.message='';}
+ moduleLabel(module:string){return ({NUMERISATION:'Numérisation et bulletins',ENQUETES_DISTINCTIONS:'Enquêtes et distinctions'} as Record<string,string>)[module]??module;}
+ get missingYearRight(){return [...this.selectedCodes].some(c=>c.startsWith('NUMERISATION_')||c==='EXCELLENCE_CAMPAGNES_GERER')&&!this.selectedCodes.has('ANNEE_SCOLAIRE_CONSULTER');}
  modules(){return [...new Set(this.filteredPermissions().map(p=>p.module||'Autres'))].sort();}
  perms(module:string){return this.filteredPermissions().filter(p=>(p.module||'Autres')===module);}
- filteredPermissions(){const q=this.search.trim().toLowerCase();return !q?this.permissions:this.permissions.filter(p=>(p.name+' '+p.code+' '+p.module).toLowerCase().includes(q));}
+ filteredPermissions(){const q=this.search.trim().toLowerCase();return !q?this.permissions:this.permissions.filter(p=>(p.name+' '+p.code+' '+p.module+' '+this.moduleLabel(p.module||'Autres')).toLowerCase().includes(q));}
  checked(code:string){return this.selectedCodes.has(code)}
  toggle(code:string){this.checked(code)?this.selectedCodes.delete(code):this.selectedCodes.add(code);}
  moduleAll(module:string){const ps=this.perms(module);return ps.length>0&&ps.every(p=>this.checked(p.code));}

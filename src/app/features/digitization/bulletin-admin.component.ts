@@ -1,3 +1,5 @@
+import { AuthService } from '../../core/config/auth/services/auth.service';
+import { hasAdministrativePermission } from '../../core/admin-module-access';
 import { CommonModule } from '@angular/common';
 import { Component, Input, OnChanges, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -13,6 +15,8 @@ export class BulletinAdminComponent implements OnChanges,OnDestroy {
   @Input({required:true}) year!:number;
   @Input() groups:ExternalClass[]=[];
   @Input() internalClasses:InternalClass[]=[];
+  private auth=inject(AuthService);
+  get canManage(){return hasAdministrativePermission(this.auth,'NUMERISATION_BULLETINS_GERER');}
   private api=inject(BulletinService);
   readonly bulletinStatus=bulletinStatus;readonly profileLabel=profileLabel;
   readonly size=15;mode:'class'|'statistics'='class';term=1;groupId:number|null=null;published=false;
@@ -27,7 +31,7 @@ export class BulletinAdminComponent implements OnChanges,OnDestroy {
   get statsClasses(){return this.internalClasses.filter(c=>!this.cycle||c.cycle_code===this.cycle);}
   get rules(){return this.config?.subjects.slice(this.rulePage*this.size,(this.rulePage+1)*this.size)??[];}
   get rulePages(){return Math.max(1,Math.ceil((this.config?.subjects.length??0)/this.size));}
-  get canConfigure(){return !!this.config && this.config.availableProfiles.includes(this.config.profile) && this.confirmConfig && !this.busy &&
+  get canConfigure(){return this.canManage && !!this.config && this.config.availableProfiles.includes(this.config.profile) && this.confirmConfig && !this.busy &&
     (this.config.profile==='1AP'||this.config.subjects.some(s=>s.included&&!this.isBonus(s.key))) && this.config.subjects.every(s=>((!s.included||this.isBonus(s.key)||this.config?.profile==='1AP')&&s.coefficient==null)||
       (s.coefficient!=null&&Number.isFinite(s.coefficient)&&s.coefficient>0&&s.coefficient<=100));}
   get dispenseSubjects(){return this.selected?.subjects.filter(s=>!this.isBonus(s.key))??[];}
@@ -53,8 +57,8 @@ export class BulletinAdminComponent implements OnChanges,OnDestroy {
   private applyConfig(c:BulletinConfiguration){this.config=c;this.chosenProfile=c.profile;this.confirmConfig=false;this.dirty=false;this.rulePage=0;}
   changeContext(){this.reset();void this.load();}
   changeCycle(){this.classFilter=null;this.changeContext();}
-  changed(){this.dirty=true;this.confirmConfig=false;}
-  async selectProfile(){
+  changed(){if(!this.canManage)return;this.dirty=true;this.confirmConfig=false;}
+  async selectProfile(){if(!this.canManage)return;
     if(!this.groupId||!this.chosenProfile||this.busy)return;
     if(this.dirty&&!window.confirm('Abandonner les modifications des coefficients non enregistrées ?')){this.chosenProfile=this.config?.profile||'';return;}
     await this.run(async n=>{const c=await firstValueFrom(this.api.configuration(this.groupId!,this.term,this.chosenProfile));if(this.current(n)){this.applyConfig(c);this.dirty=true;}});
@@ -68,7 +72,7 @@ export class BulletinAdminComponent implements OnChanges,OnDestroy {
   }
   open(r:AdminBulletin){this.selected=r;this.dispenseKey='';this.dispenseChoice='AUTO';}
   changeDispense(){this.dispenseChoice=this.selected?.subjects.find(s=>s.key===this.dispenseKey)?.dispenseChoice??'AUTO';}
-  async saveDispense(){
+  async saveDispense(){if(!this.canManage)return;
     const r=this.selected;if(!r||!this.dispenseKey||!this.config?.confirmed||this.dirty||this.busy)return;
     if(!window.confirm('Confirmer ce réglage individuel de dispense ? Il affecte le calcul des moyennes.'))return;
     const page=this.results?.page??0;
